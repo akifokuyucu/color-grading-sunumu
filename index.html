@@ -1,0 +1,1860 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Color Grading Sunumu</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--line:#2a2f3a;--text:#e8eaf0;--muted:#9aa3b2;--accent:#ff8a3d;--cool:#3dc6ff;--green:#7ee08a;--warn:#ff5d5d}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.app{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+header{display:flex;align-items:center;gap:12px;padding:8px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:14px;margin:0;font-weight:600;letter-spacing:.02em;color:var(--muted)}
+.hctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.progress{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+.dot{width:16px;height:6px;border-radius:3px;background:var(--line);border:0;cursor:pointer;padding:0}
+.dot.on{background:var(--accent)}
+main{position:relative;overflow:hidden}
+.slide{position:absolute;inset:0;display:none;grid-template-columns:minmax(0,1fr) 340px;gap:24px;padding:20px 24px}
+.slide.active{display:grid}
+.slide.full{grid-template-columns:1fr;overflow:auto}
+.left{display:grid;grid-template-rows:minmax(0,1fr);grid-auto-rows:auto;gap:12px;min-height:0}
+.stage{position:relative;display:flex;align-items:center;justify-content:center;min-height:0;background:#0a0b0e;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.frame{position:relative;overflow:hidden}
+.frame canvas{width:100%;height:100%;display:block}
+.frame[data-tool=pick]{cursor:crosshair}.frame[data-tool=move]{cursor:move}.frame[data-tool=split]{cursor:ew-resize}
+.split-line{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4);display:none;pointer-events:none}
+.split-line::after{content:"⇆";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#111;border-radius:50%;width:30px;height:30px;display:grid;place-items:center;font-size:15px}
+.tag{position:absolute;top:10px;padding:3px 9px;border-radius:4px;background:rgba(0,0,0,.65);font-size:12px;display:none;pointer-events:none}
+.tag.l{left:10px}.tag.r{right:10px}
+.side{display:flex;flex-direction:column;gap:14px;min-height:0;overflow:auto;padding-right:4px}
+.kicker{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:var(--accent);margin:0}
+h2{font-size:26px;line-height:1.2;margin:0}
+p{margin:0;color:#c9ceda}
+.muted{color:var(--muted);font-size:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h3{margin:0 0 6px;font-size:15px}
+.card .try{margin-top:6px;font-size:13px;color:var(--accent)}
+.ctrl{display:grid;gap:4px;margin-bottom:14px}
+.ctrl:last-child{margin-bottom:0}
+.ctrl .row{display:flex;justify-content:space-between;align-items:baseline}
+.ctrl label{font-weight:600}
+.ctrl output{font-variant-numeric:tabular-nums;color:var(--muted);font-size:13px}
+.ctrl .hint{font-size:12.5px;color:var(--muted)}
+.compact .ctrl{margin-bottom:8px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input.temp{accent-color:#ddd}
+.scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+button.b{background:#232834;color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+button.b:hover{border-color:#4a5263}
+button.b.primary{background:var(--accent);border-color:var(--accent);color:#1a0e05;font-weight:600}
+button.b.sm{padding:4px 10px;font-size:12px}
+footer{display:flex;align-items:center;gap:10px;padding:10px 22px;border-top:1px solid var(--line)}
+footer .count{color:var(--muted);font-size:13px;margin:0 auto}
+kbd{background:#232834;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;background:#1b1f28;color:var(--muted);border:0;border-right:1px solid var(--line);padding:6px 8px;font:inherit;font-size:12.5px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:#1a0e05;font-weight:600}
+.chk{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer;margin-top:6px}
+.chk input{accent-color:var(--accent)}
+.try-list{margin:0;padding-left:18px;color:#c9ceda;font-size:13px;display:grid;gap:6px}
+.vnote{display:none;border-left:3px solid var(--cool);padding:8px 10px;background:#11202a;border-radius:6px;font-size:13px;color:#cfe6f2}
+body.video .vnote{display:block}
+.vonly{display:none!important}
+body.proc .vonly{display:flex!important}
+/* scope'lar */
+.scopes{display:grid;grid-template-columns:1fr 1fr 170px;gap:10px;height:190px}
+.big .scopes{height:230px;grid-template-columns:1fr 1fr 210px}
+.scope{position:relative;background:#050608;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.scope .name{position:absolute;right:8px;top:4px;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;pointer-events:none}
+.clip{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:6px}
+.clip span.bad{color:var(--warn);font-weight:600}
+.scopes-host[hidden]{display:none}
+/* renk tekerleri */
+.wheels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.wheel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.wheel .wt{font-weight:600;font-size:13px}.wheel .wt span{color:var(--muted);font-weight:400}
+.wheel canvas{width:112px;height:112px;cursor:crosshair;touch-action:none}
+.wheel input{width:100%}
+.wvals{font:11px/1.3 ui-monospace,Consolas,monospace;color:var(--muted);white-space:nowrap}
+.wvals b{font-weight:400}.r{color:#ff7a7a}.g{color:#7aef8f}.bl{color:#86a8ff}
+/* eğri */
+#curveEd{width:100%;aspect-ratio:1;display:block;border-radius:8px;border:1px solid var(--line);cursor:crosshair;touch-action:none;background:#050608}
+.cread{font:12px ui-monospace,Consolas,monospace;color:var(--muted);min-height:16px}
+/* maske, HSL */
+.mask-outline{position:absolute;border:2px dashed rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(0,0,0,.45);pointer-events:none;display:none}
+.mask-outline::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:#fff}
+.pick-dot{position:absolute;width:16px;height:16px;margin:-8px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000;pointer-events:none;display:none}
+.pick{display:flex;align-items:center;gap:10px;margin:8px 0}
+.sw{width:34px;height:34px;border-radius:6px;border:1px solid var(--line);background:repeating-conic-gradient(#333 0 25%,#222 0 50%) 0 0/10px 10px;flex:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two h4{margin:0 0 6px;font-size:13px;color:var(--accent)}
+/* LUT, düğüm */
+.chain{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.chain .n{background:#232834;border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.chain .n.on{border-color:var(--accent);color:var(--accent)}
+.chain .n.off{opacity:.45;text-decoration:line-through}
+.chain .a{color:var(--muted)}
+.io{display:flex;align-items:center;gap:8px;font:12px ui-monospace,Consolas,monospace;color:var(--muted);flex-wrap:wrap}
+.io .sw{width:22px;height:22px}
+/* duygu */
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.thumb{background:none;border:2px solid var(--line);border-radius:8px;padding:0;cursor:pointer;overflow:hidden;color:var(--text);font:inherit;font-size:11.5px;text-align:left}
+.thumb canvas{width:100%;display:block;aspect-ratio:1.6;background:#000}
+.thumb span{display:block;padding:3px 6px}
+.thumb.on{border-color:var(--accent)}
+/* tablolar */
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top;text-align:left}
+table.t th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+table.t td ul{margin:0;padding-left:16px}
+table.t td b{color:var(--text)}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:16px;width:100%}
+/* uygulama haritası */
+.mapbox{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:0}
+.mapin{position:absolute;inset:30px 30px 50px 64px;border-left:1px solid #3a4150;border-bottom:1px solid #3a4150}
+.mapin::before,.mapin::after{content:"";position:absolute;border:0 dashed #2c323e}
+.mapin::before{left:50%;top:0;bottom:0;border-left-width:1px}
+.mapin::after{top:50%;left:0;right:0;border-top-width:1px}
+.ax{position:absolute;font-size:12px;color:var(--muted)}
+.adot{position:absolute;transform:translate(-50%,50%);display:flex;align-items:center;gap:6px;background:none;border:0;color:var(--text);font:inherit;font-size:12.5px;cursor:pointer;padding:2px;white-space:nowrap;z-index:1}
+.adot i{width:14px;height:14px;border-radius:50%;border:2px solid #0f1115;box-shadow:0 0 0 1px currentColor;flex:none}
+.adot.on span{color:var(--accent);font-weight:700}
+.adot.hide{display:none}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.pl{margin:4px 0 0;padding-left:18px;font-size:13px;color:#c9ceda}
+/* iş akışı */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;text-align:left;color:var(--text);font:inherit;display:flex;flex-direction:column;gap:6px}
+.step:hover{border-color:var(--accent)}
+.step h3{margin:0;font-size:15px}
+.step .ln{font-size:12.5px;color:#c9ceda}
+.step .ln b{color:var(--cool);font-weight:600}
+.step .ln b.v{color:var(--accent)}
+.step .go{font-size:12px;color:var(--accent);margin-top:auto}
+.score{font-size:30px;font-weight:700;color:var(--accent)}
+@media (max-width:960px){
+  .slide.active{display:block;overflow:auto}
+  .slide>.left,.slide>.side,.slide>.mapbox{margin-bottom:18px}
+  .left{grid-template-rows:auto}
+  .stage{height:52vh}
+  .side{overflow:visible}
+  .scopes,.big .scopes{grid-template-columns:1fr 1fr;height:auto}
+  .scope{height:170px}
+  .scope:last-child{grid-column:1/-1;height:220px}
+  #curveEd{max-width:420px}
+  footer .muted{display:none}
+  .mapbox{height:62vh}
+  .flow{grid-template-columns:1fr 1fr}
+}
+/* sözlük, menü, dokunmatik */
+body{background:var(--bg)}
+.term{background:none;border:0;padding:0;font:inherit;color:inherit;border-bottom:1px dotted var(--cool);cursor:help;text-align:inherit;line-height:inherit}
+.term:hover{color:var(--cool)}
+#termPop{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 24px));background:#1d2230;border:1px solid #3a4356;border-radius:12px;padding:14px 16px;z-index:60;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+#termPop b{color:var(--cool);font-size:15px;padding-right:28px;display:block}
+#termPop p{margin:6px 0 10px;font-size:14px}
+.xbtn{background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer;padding:4px 8px;line-height:1}
+#termPop .xbtn{position:absolute;right:6px;top:6px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40}
+.panel{position:fixed;top:0;bottom:0;right:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:50;display:flex;flex-direction:column}
+.panel[hidden],.scrim[hidden],#termPop[hidden]{display:none}
+.panel .ph{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.panel .ph h3{margin:0;font-size:16px;flex:1}
+.panel .pb{overflow:auto;padding:12px 16px;display:flex;flex-direction:column;gap:6px}
+.panel input[type=search]{width:100%;background:#0f1115;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:10px 12px;font:inherit;margin:0 16px 0;width:calc(100% - 32px)}
+.gl dt{font-weight:700;color:var(--cool);margin-top:8px}
+.gl dd{margin:2px 0 6px;color:#c9ceda;font-size:14px}
+.toc button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--text);font:inherit;padding:11px 4px;cursor:pointer;display:flex;gap:10px}
+.toc button.on{color:var(--accent);font-weight:700}
+.toc span{color:var(--muted);min-width:24px;font-variant-numeric:tabular-nums}
+#count{background:none;border:0;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;padding:6px 10px;border-radius:6px;margin:0 auto}
+#count:hover{background:#232834;color:var(--text)}
+[data-act=hold]{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.frame{touch-action:pan-y}
+.frame[data-tool=split],.frame[data-tool=pick],.frame[data-tool=move]{touch-action:none}
+.sh{display:none}
+@media (max-width:960px){
+  .lg{display:none}.sh{display:inline}
+  body{font-size:14.5px}
+  header{padding:6px max(16px,env(safe-area-inset-right,0px)) 6px max(16px,env(safe-area-inset-left,0px));gap:8px}
+  header h1,.progress{display:none}
+  .hctl{width:100%}
+  .slide{padding:0 max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px))}
+  .slide.active{display:block;overflow:auto;-webkit-overflow-scrolling:touch}
+  .slide.full .wrap,.slide>.side:first-child{padding-top:12px}
+  .left{display:contents}
+  .stage{position:sticky;top:0;z-index:5;height:auto;padding:8px 0;margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 12px calc(-1 * max(16px,env(safe-area-inset-left,0px)));border-radius:0;border-width:0 0 1px}
+  .wheels,.scopes-host{margin-bottom:14px}
+  .side{margin-bottom:12px;gap:12px}
+  h2{font-size:21px}
+  .card{padding:12px}
+  .wheels{gap:6px}
+  .wheel{padding:6px}
+  .wheel canvas{width:100%;max-width:112px;height:auto;aspect-ratio:1}
+  .wvals{font-size:9.5px;white-space:normal;text-align:center}
+  .scope{height:140px}.scope:last-child{height:190px}
+  input[type=range]{height:28px}
+  .seg button{padding:8px 6px}
+  button.b{padding:9px 12px}
+  button.b.sm{padding:7px 10px}
+  footer{padding:8px max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+  .adot span{display:none}
+  .adot.on span{display:inline;background:var(--bg);padding:2px 6px;border-radius:4px}
+  .adot i{width:20px;height:20px}
+  .mapbox{height:58vh;margin-top:12px}
+}
+@media (max-width:700px){
+  table.cards tr:first-child{display:none}
+  table.cards tr{display:block;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:6px 0}
+  table.cards td{display:block;border:0;padding:4px 10px}
+  table.cards td::before{content:attr(data-label);display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  table.cards td:first-child::before{display:none}
+  .flow{grid-template-columns:1fr}
+}
+@media print{header,footer,.slide:not(.active),.noprint{display:none!important}.slide.active{position:static;display:block}body,.card{background:#fff;color:#000}p,td,.muted{color:#000}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>COLOR GRADING · Etkileşimli Sunum</h1>
+    <div class="hctl">
+      <div class="seg" id="srcSeg"><button data-src="photo" class="on">Fotoğraf</button><button data-src="video">Video</button></div>
+      <button class="b sm" id="playBtn" hidden>⏸ Durdur</button>
+      <button class="b sm" data-act="upload"><span class="lg">Dosya yükle</span><span class="sh">Yükle</span></button>
+      <button class="b sm" id="sampleBtn" hidden>Örneğe dön</button>
+      <button class="b sm" data-act="reset" data-reset="all"><span class="lg">Tümünü sıfırla</span><span class="sh">Sıfırla</span></button>
+      <button class="b sm" id="glossBtn">Sözlük</button>
+    </div>
+    <div class="progress" id="dots"></div>
+  </header>
+
+  <main id="slides">
+  <!-- 1 Açılış -->
+  <section class="slide" data-id="intro" data-title="Açılış" data-mode="look" data-split data-tags="Önce|Sonra">
+    <div class="left"><div class="stage"></div></div>
+    <div class="side">
+      <p class="kicker">Açılış</p>
+      <h2>Aynı kare, iki hâl</h2>
+      <p>Soldaki görüntü kameradan çıktığı gibi, sağdaki ise renk işlemi yapılmış hâli. Ortadaki çizgiyi sürükleyerek ikisini karşılaştır.</p>
+      <div class="card"><p><b>Color grading</b>, görüntünün renklerini ve ışığını bilerek değiştirip ona bir duygu ve görünüm (“look”) kazandırma işidir. Aynı mantık fotoğrafta da videoda da geçerlidir.</p></div>
+      <div class="card">
+        <h3>Nasıl kullanılır</h3>
+        <ul class="try-list">
+          <li><kbd>←</kbd> <kbd>→</kbd> tuşları ya da alttaki butonlarla ilerle. Üstteki çizgiler slaytlardır; üzerine gelince adı görünür.</li>
+          <li>Üstte <b>Fotoğraf / Video</b> seçimi var. Her ayarı iki kaynakta da deneyebilirsin.</li>
+          <li>“Dosya yükle” ile kendi fotoğrafını ya da videonu kullanabilirsin. Dosya yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</li>
+          <li>Ayarlar slaytlar arasında birikir. “Tümünü sıfırla” hepsini temizler.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 Düzeltme ve grading -->
+  <section class="slide" data-id="cg" data-title="Correction ve grading" data-mode="look">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">Temel ayrım</p>
+      <h2>Önce düzelt, sonra stil ver</h2>
+      <div class="seg" id="cgSeg"><button data-cg="0" class="on">Ham çekim</button><button data-cg="1">1 · Düzeltme</button><button data-cg="2">2 · Grading</button></div>
+      <div class="card" id="cgText"></div>
+      <div class="card" id="grayCard">
+        <h3>Gri kutunun ölçümü</h3>
+        <div class="io"><span class="sw" id="graySw"></span><span id="grayVal"></span></div>
+        <p class="muted" id="grayVerdict" style="margin-top:6px"></p>
+        <p class="muted" style="margin-top:6px">Renk kartındaki orta gri kutu ölçülür. Gri bir yüzeyde R, G ve B değerleri eşit olmalıdır. Biri yüksekse görüntüde renk kayması vardır.</p>
+      </div>
+      <table class="t">
+        <tr><th></th><th>Düzeltme (correction)</th><th>Grading</th></tr>
+        <tr><td><b>Amaç</b></td><td>Doğru, nötr, tutarlı görüntü</td><td>Duygu ve görünüm</td></tr>
+        <tr><td><b>Araç</b></td><td>Pozlama, beyaz dengesi, kontrast</td><td>Tekerler, eğriler, LUT, maske</td></tr>
+        <tr><td><b>Ölçüt</b></td><td>Scope'lar, gri kart</td><td>Hikâye ve göz</td></tr>
+      </table>
+      <div class="btns"><button class="b" data-act="scopes">Scope'ları göster</button></div>
+      <div class="vnote">Videoda düzeltmenin bir amacı daha var: aynı sahnedeki farklı çekimleri birbirine eşlemek. Buna ilerideki “Çekim eşleştirme” slaydında bakacağız.</div>
+    </div>
+  </section>
+
+  <!-- 3 Renk ve duygu -->
+  <section class="slide" data-id="mood" data-title="Renk ve duygu" data-mode="look">
+    <div class="left"><div class="stage"></div></div>
+    <div class="side">
+      <p class="kicker">Renk ve duygu</p>
+      <h2>Aynı sahne, altı farklı his</h2>
+      <p class="muted">Bir küçük resme tıkla, büyük görüntüye uygulansın.</p>
+      <div class="thumbs" id="thumbs"></div>
+      <div class="card" id="moodText"></div>
+      <div class="card">
+        <h3>Genel eğilimler</h3>
+        <ul class="try-list">
+          <li><b>Sıcak tonlar</b> yakınlık, güven ve geçmiş hissi verir.</li>
+          <li><b>Soğuk tonlar</b> mesafe, yalnızlık, teknoloji ve kış hissi verir.</li>
+          <li><b>Düşük doygunluk</b> gerçekçilik ve sertlik, <b>yüksek doygunluk</b> enerji ve neşe katar.</li>
+          <li><b>Yeşil-sarı kayma</b> tedirginlik ve hastalık hissi uyandırır.</li>
+        </ul>
+        <p class="muted" style="margin-top:8px">Bunlar kural değil, eğilimdir. Kültür ve bağlam anlamı değiştirebilir.</p>
+      </div>
+      <div class="btns"><button class="b primary" data-act="hold">Basılı tut: orijinal</button></div>
+    </div>
+  </section>
+
+  <!-- 4 RAW / Log -->
+  <section class="slide" data-id="raw" data-title="RAW ve Log" data-mode="raw" data-split data-tags="Normal (Rec.709) kayıt|Log kayıt">
+    <div class="left"><div class="stage"></div></div>
+    <div class="side">
+      <p class="kicker">Ham görüntü</p>
+      <h2>RAW ve Log: bilgiyi sonraya sakla</h2>
+      <p>Kamera görüntüyü iki şekilde kaydedebilir. <b>Normal kayıt</b> görüntüyü hemen “güzel” gösterir ama çok parlak ve çok karanlık bilgiyi atar. <b>Log</b> (videoda) ve <b>RAW</b> (fotoğrafta) ise geniş bir aralığı saklar. Görüntü ilk bakışta soluk görünür, ama düzeltme payı çok büyüktür.</p>
+      <div class="card compact">
+        <div class="ctrl"><div class="row"><label>Çekimde fazla pozlama</label><output data-ro="camEv"></output></div><input type="range" data-r="camEv" min="-1" max="3" step="0.05"><div class="hint">Görüntü çekim sırasında olması gerekenden parlak kaydedildi.</div></div>
+        <div class="ctrl"><div class="row"><label>Düzeltmede pozlamayı geri çek</label><output data-ro="fixEv"></output></div><input type="range" data-r="fixEv" min="-3" max="1" step="0.05"></div>
+        <label class="chk"><input type="checkbox" id="showRec"> Ham kaydı göster (düzeltmeden önceki hâl)</label>
+      </div>
+      <div class="card">
+        <h3>Dene</h3>
+        <ul class="try-list">
+          <li>Düzeltmede pozlamayı −1,5'e çek. Solda güneş ve ufuk düz gri bir lekeye döner, çünkü bilgi kırpılmış ve geri gelmez. Sağda detay ve renk geri gelir. Çizgiyi güneşin üzerinde sağa sola sürükleyerek karşılaştır.</li>
+          <li>“Ham kaydı göster”i aç. Log kayıt soluk ve gri görünür. Bu yanlış değildir: görüntü işlenmek için kaydedilmiştir.</li>
+        </ul>
+      </div>
+      <table class="t">
+        <tr><th></th><th>Artı</th><th>Eksi</th></tr>
+        <tr><td><b>RAW</b> (fotoğraf)</td><td>Sensör verisi, beyaz dengesi sonradan serbestçe değişir</td><td>Büyük dosya, mutlaka işlenmesi gerekir</td></tr>
+        <tr><td><b>Log</b> (video)</td><td>Geniş dinamik aralık, grading payı</td><td>10-bit kayıt ister (8-bit log'da gökyüzünde bantlanma çıkar), LUT ya da renk yönetimi şart</td></tr>
+        <tr><td><b>Normal</b> (Rec.709 / JPEG)</td><td>Hemen kullanılabilir, küçük dosya</td><td>Kırpılan bilgi geri gelmez, düzeltme payı az</td></tr>
+      </table>
+      <div class="vnote">Videoda RAW da mümkündür (Blackmagic RAW, ProRes RAW gibi), ama dosyalar çok büyür. Bu yüzden çoğu çekimde Log tercih edilir.</div>
+    </div>
+  </section>
+
+  <!-- 5 Temel ayarlar -->
+  <section class="slide" data-id="basic" data-title="Temel ayarlar" data-mode="edit">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">Temel ayarlar</p>
+      <h2>Işık ve renk: altı temel ayar</h2>
+      <div class="card">
+        <div class="ctrl"><div class="row"><label>Pozlama (Exposure)</label><output data-out="ev"></output></div>
+          <input type="range" data-k="ev" min="-3" max="3" step="0.05" value="0">
+          <div class="hint">Görüntünün tamamını aydınlatır ya da karartır. Birimi “stop”: +1 stop ışığı iki katına çıkarır.</div></div>
+        <div class="ctrl"><div class="row"><label>Kontrast</label><output data-out="con"></output></div>
+          <input type="range" data-k="con" min="-100" max="100" step="1" value="0">
+          <div class="hint">Açık tonları açar, koyu tonları koyulaştırır. Fazlası detayı yok eder: beyazlar “patlar”, siyahlar “ezilir”.</div></div>
+        <div class="ctrl"><div class="row"><label>Sıcaklık (Temperature)</label><output data-out="temp"></output></div>
+          <input type="range" data-k="temp" class="temp" min="-100" max="100" step="1" value="0">
+          <div class="scale"><span style="color:var(--cool)">◀ soğuk / mavi</span><span style="color:var(--accent)">sıcak / turuncu ▶</span></div>
+          <div class="hint">Mavi ile turuncu arasında kaydırır. Griyi nötr yapmak düzeltmedir, bilerek kaydırmak stildir.</div></div>
+        <div class="ctrl"><div class="row"><label>Renk tonu (Tint)</label><output data-out="tint"></output></div>
+          <input type="range" data-k="tint" class="temp" min="-100" max="100" step="1" value="0">
+          <div class="scale"><span style="color:var(--green)">◀ yeşil</span><span style="color:#ff7ae6">macenta ▶</span></div>
+          <div class="hint">Sıcaklığın dik ekseni. Floresan lamba altında oluşan yeşil kaymayı gidermek için kullanılır.</div></div>
+        <div class="ctrl"><div class="row"><label>Doygunluk (Saturation)</label><output data-out="sat"></output></div>
+          <input type="range" data-k="sat" min="-100" max="100" step="1" value="0">
+          <div class="hint">Bütün renklerin canlılığını eşit oranda artırır ya da azaltır. −100 siyah-beyazdır.</div></div>
+        <div class="ctrl"><div class="row"><label>Canlılık (Vibrance)</label><output data-out="vib"></output></div>
+          <input type="range" data-k="vib" min="-100" max="100" step="1" value="0">
+          <div class="hint">Akıllı doygunluk: zaten canlı olan renklere az, soluk renklere çok dokunur. Ten rengini abartmadan görüntüyü canlandırır.</div></div>
+      </div>
+      <div class="btns">
+        <button class="b primary" data-act="hold">Basılı tut: önceki hâl</button>
+        <button class="b" data-act="reset" data-reset="basic">Sıfırla</button>
+        <button class="b" data-act="scopes">Scope'ları göster</button>
+      </div>
+      <p class="muted">Dene: Doygunluğu ve canlılığı ayrı ayrı +60 yap. Doygunlukta güneşin turuncusu hemen abartılır, canlılıkta ise önce soluk gökyüzü canlanır.</p>
+      <div class="vnote">Videoda bu ayarlar bütün klibe uygulanır. Klip boyunca ışık değişiyorsa (bulut geçmesi gibi) ayarı zamana göre değiştirmek gerekir. Buna “keyframe” denir.</div>
+    </div>
+  </section>
+
+  <!-- 6 Renk tekerleri -->
+  <section class="slide" data-id="wheels" data-title="Renk tekerleri" data-mode="edit">
+    <div class="left">
+      <div class="stage"></div>
+      <div class="wheels">
+        <div class="wheel" data-w="lift"><div class="wt">Lift <span>· gölgeler</span></div><canvas></canvas><input type="range" min="-1" max="1" step="0.01" value="0" title="Bölgeyi aydınlat / karart"><div class="wvals"></div></div>
+        <div class="wheel" data-w="gamma"><div class="wt">Gamma <span>· ara tonlar</span></div><canvas></canvas><input type="range" min="-1" max="1" step="0.01" value="0" title="Bölgeyi aydınlat / karart"><div class="wvals"></div></div>
+        <div class="wheel" data-w="gain"><div class="wt">Gain <span>· parlaklar</span></div><canvas></canvas><input type="range" min="-1" max="1" step="0.01" value="0" title="Bölgeyi aydınlat / karart"><div class="wvals"></div></div>
+      </div>
+      <div class="scopes-host" hidden></div>
+    </div>
+    <div class="side">
+      <p class="kicker">Renk tekerleri</p>
+      <h2>Lift · Gamma · Gain</h2>
+      <p>Birincil (primary) düzeltmenin ana aracı. Her teker görüntünün bir ton bölgesini hedefler. Tekerin içindeki noktayı bir renge doğru sürüklersen o bölge o renge kayar. Alttaki kaydırıcı o bölgeyi aydınlatır ya da karartır.</p>
+      <div class="card">
+        <h3>Bölge haritası</h3>
+        <div class="seg" id="zoneSeg"><button data-zone="0" class="on">Kapalı</button><button data-zone="1">Lift</button><button data-zone="2">Gamma</button><button data-zone="3">Gain</button></div>
+        <p class="muted" style="margin-top:8px">Turuncu ne kadar parlaksa, seçili teker o pikseli o kadar çok etkiler. Bölgeler birbirine taşar: hiçbir teker yalnızca kendi bölgesiyle sınırlı değildir.</p>
+      </div>
+      <div class="card">
+        <h3>Hazır görünümler</h3>
+        <div class="btns"><button class="b" data-wp="teal">Teal &amp; Orange</button><button class="b" data-wp="night">Soğuk gece</button><button class="b" data-wp="warm">Sıcak nostalji</button></div>
+        <p class="muted" style="margin-top:8px">Teal &amp; Orange: gölgeler camgöbeğine, parlaklar turuncuya. Ten rengini arka plandan ayırdığı için sinemada çok kullanılır.</p>
+      </div>
+      <div class="card">
+        <h3>Tekerin altındaki sayılar</h3>
+        <p class="muted">Bir renge çekmek, o renk kanalını artırıp karşıt kanalları azaltmaktır. Lift sayıları siyaha eklenen miktardır (0 = değişiklik yok). Gamma ve Gain sayıları çarpandır (1,00 = değişiklik yok).</p>
+        <p class="try">Dene: Gain tekerini maviye çek. Renk kartındaki beyaz kutu maviye döner, siyah kutu neredeyse hiç değişmez.</p>
+      </div>
+      <div class="btns">
+        <button class="b primary" data-act="hold">Basılı tut: önceki hâl</button>
+        <button class="b" data-act="reset" data-reset="wheels">Sıfırla</button>
+        <button class="b" data-act="scopes">Scope'ları göster</button>
+      </div>
+      <p class="muted">Çift tık o tekeri ya da kaydırıcıyı sıfırlar. Resolve'da ayrıca bir Offset tekeri vardır. Lightroom'da aynı iş “Color Grading” panelinde yapılır. İsimler değişir, mantık aynı kalır.</p>
+    </div>
+  </section>
+
+  <!-- 7 Eğriler -->
+  <section class="slide" data-id="curves" data-title="Eğriler" data-mode="edit">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">Eğriler</p>
+      <h2>Curves: her tonu ayrı yönet</h2>
+      <div class="seg" id="chSeg"><button data-ch="m" class="on">RGB</button><button data-ch="r">Kırmızı</button><button data-ch="g">Yeşil</button><button data-ch="b">Mavi</button></div>
+      <canvas id="curveEd"></canvas>
+      <div class="cread" id="curveRead">Tıkla: nokta ekle · Sürükle: taşı · Çift tıkla ya da dışarı sürükle: sil</div>
+      <div class="btns"><button class="b" data-cp="s">S-eğrisi</button><button class="b" data-cp="fade">Soluk film</button><button class="b" data-cp="split">Mavi gölge / sarı ışık</button><button class="b" data-cp="inv">Ters çevir</button></div>
+      <div class="card"><p class="muted">Yatay eksen <b>giriş</b>, yani görüntüdeki orijinal ton (solda siyah, sağda beyaz). Dikey eksen <b>çıkış</b>. Kesik çapraz çizgi “değişiklik yok” demektir. Eğri bu çizginin üstüne çıkarsa o ton aydınlanır, altına inerse kararır.</p></div>
+      <div class="card">
+        <h3>Dene</h3>
+        <ul class="try-list">
+          <li><b>S-eğrisi:</b> Gölgeler aşağı, parlaklar yukarı gider, kontrast artar. Scope'larda tonların yayıldığını gör.</li>
+          <li><b>Soluk film:</b> Sol alttaki siyah noktayı yukarı kaldırınca siyah artık tam siyah olmaz, görüntü matlaşır (“matte look”).</li>
+          <li><b>Tek kanal:</b> Mavi sekmede gölgeleri yukarı, parlakları aşağı çekersen gölgeler maviye, parlaklar sarıya kayar. Tek eğriyle iki tonlu görünüm (split-toning) elde edilir.</li>
+        </ul>
+      </div>
+      <div class="btns">
+        <button class="b primary" data-act="hold">Basılı tut: önceki hâl</button>
+        <button class="b" data-act="reset" data-reset="curves">Sıfırla</button>
+        <button class="b" data-act="scopes">Scope'ları göster</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 HSL -->
+  <section class="slide" data-id="hsl" data-title="HSL ve ikincil düzeltme" data-mode="edit">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">İkincil düzeltme</p>
+      <h2>HSL: yalnızca bir rengi değiştir</h2>
+      <p>Şimdiye kadarki ayarlar bütün kareyi etkiledi, buna birincil düzeltme denir. İkincil düzeltmede önce bir renk aralığı seçilir. Bu seçime <b>qualifier</b> ya da “anahtar” denir. Sonra ayar yalnızca o aralığa uygulanır.</p>
+      <div class="card">
+        <h3>1 · Rengi seç</h3>
+        <p class="muted">Görüntüde bir yere tıkla ya da hazır seçimlerden birini kullan.</p>
+        <div class="pick"><span class="sw" id="qSw"></span><span class="muted" id="qInfo">Henüz renk seçilmedi</span></div>
+        <div class="btns"><button class="b" data-qp="sky">Gökyüzü</button><button class="b" data-qp="sun">Gün batımı</button><button class="b" data-qp="green">Yeşiller</button></div>
+      </div>
+      <div class="card compact">
+        <h3>2 · Seçimi ayarla</h3>
+        <div class="ctrl"><div class="row"><label>Ton aralığı</label><output data-qo="hw"></output></div><input type="range" data-q="hw" min="0.01" max="0.5" step="0.005"></div>
+        <div class="ctrl"><div class="row"><label>Doygunluk aralığı</label><output data-qo="sw"></output></div><input type="range" data-q="sw" min="0.05" max="1" step="0.01"></div>
+        <div class="ctrl"><div class="row"><label>Parlaklık aralığı</label><output data-qo="lw"></output></div><input type="range" data-q="lw" min="0.05" max="1" step="0.01"></div>
+        <div class="ctrl"><div class="row"><label>Yumuşaklık (kenar geçişi)</label><output data-qo="soft"></output></div><input type="range" data-q="soft" min="0" max="0.3" step="0.005"></div>
+        <label class="chk"><input type="checkbox" data-qt="show"> Maskeyi göster (beyaz = seçili alan)</label>
+      </div>
+      <div class="card compact">
+        <h3>3 · Seçili rengi değiştir</h3>
+        <div class="ctrl"><div class="row"><label>Ton kaydırma</label><output data-qo="dh"></output></div><input type="range" data-q="dh" min="-180" max="180" step="1"></div>
+        <div class="ctrl"><div class="row"><label>Doygunluk</label><output data-qo="ds"></output></div><input type="range" data-q="ds" min="-100" max="100" step="1"></div>
+        <div class="ctrl"><div class="row"><label>Parlaklık</label><output data-qo="dl"></output></div><input type="range" data-q="dl" min="-100" max="100" step="1"></div>
+        <p class="muted">Bu kaydırıcılara dokununca maske görünümü kendiliğinden kapanır, sonucu görürsün.</p>
+      </div>
+      <div class="card">
+        <h3>Dene</h3>
+        <ul class="try-list">
+          <li>Gökyüzüne tıkla, ton kaydırmayı −40° yap: gökyüzü camgöbeğine döner (+40° ise mora). Ağaçlar ve gün batımı değişmez. Dağlar ve göl de mavimsi olduğu için seçime girer, ton ve parlaklık aralığını daraltarak onları ayırmayı dene.</li>
+          <li>Maske açıkken ton aralığını daralt, beyaz alan küçülür. Sonra yumuşaklığı sıfıra indir: kenarlarda kırık, tırtıklı geçişler belirir. Gerçek işte bu yüzden kenar her zaman biraz yumuşatılır.</li>
+        </ul>
+      </div>
+      <p class="muted">Lightroom'daki <b>HSL / Renk Karıştırıcı</b> paneli aynı işi 8 sabit renk bandıyla yapar (kırmızı, turuncu, sarı…). Resolve'da <b>Qualifier</b> ile aralık serbestçe seçilir.</p>
+      <div class="vnote">Videoda seçim her karede yeniden hesaplanır. Işığı değişen bir sahnede maskenin kenarı titreyebilir (“kaynama”). Video modunda gün batımını seçip izle: güneş alçaldıkça seçim de değişir.</div>
+      <div class="btns">
+        <button class="b primary" data-act="hold">Basılı tut: önceki hâl</button>
+        <button class="b" data-act="reset" data-reset="hsl">Sıfırla</button>
+        <button class="b" data-act="scopes">Scope'ları göster</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9 Maske -->
+  <section class="slide" data-id="mask" data-title="Maske" data-mode="edit">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">Maske</p>
+      <h2>Power window: ayarı bir bölgeye sınırla</h2>
+      <p>Görüntünün üzerine bir şekil yerleştirilir, ayar yalnızca şeklin içine ya da dışına uygulanır. Kesik çizgi maskenin dış sınırıdır. Şekli görüntü üzerinde <b>sürükleyerek</b> taşıyabilirsin.</p>
+      <div class="card">
+        <h3>Hazır kullanımlar</h3>
+        <div class="btns"><button class="b" data-mp="vig">Vinyet</button><button class="b" data-mp="sun">Güneşi vurgula</button><button class="b" data-mp="sky">Gökyüzünü karart</button></div>
+        <p class="muted" style="margin-top:8px">Vinyet kenarları karartarak bakışı merkeze toplar. “Gökyüzünü karart”, fotoğrafçıların objektif önüne taktığı degrade (ND) filtrenin dijital karşılığıdır.</p>
+        <label class="chk vonly"><input type="checkbox" data-mt="track"> Güneşi takip et (tracking)</label>
+      </div>
+      <div class="card compact">
+        <h3>Şekil</h3>
+        <div class="seg" id="shapeSeg" style="margin-bottom:10px"><button data-shape="0" class="on">Elips</button><button data-shape="1">Dikdörtgen</button></div>
+        <div class="ctrl"><div class="row"><label>Genişlik</label><output data-mo="rx"></output></div><input type="range" data-m="rx" min="0.05" max="1.5" step="0.01"></div>
+        <div class="ctrl"><div class="row"><label>Yükseklik</label><output data-mo="ry"></output></div><input type="range" data-m="ry" min="0.05" max="1.5" step="0.01"></div>
+        <div class="ctrl"><div class="row"><label>Yumuşaklık (feather)</label><output data-mo="soft"></output></div><input type="range" data-m="soft" min="0" max="1" step="0.01"></div>
+        <label class="chk"><input type="checkbox" data-mt="inv"> Ters çevir (içi ↔ dışı)</label>
+        <label class="chk"><input type="checkbox" data-mt="show"> Maskeyi göster (beyaz = içi)</label>
+      </div>
+      <div class="card compact">
+        <div class="two">
+          <div><h4>İçeride</h4>
+            <div class="ctrl"><label>Pozlama</label><input type="range" data-m="ie" min="-2" max="2" step="0.05"><output data-mo="ie"></output></div>
+            <div class="ctrl"><label>Doygunluk</label><input type="range" data-m="is" min="-100" max="100" step="1"><output data-mo="is"></output></div>
+          </div>
+          <div><h4>Dışarıda</h4>
+            <div class="ctrl"><label>Pozlama</label><input type="range" data-m="oe" min="-2" max="2" step="0.05"><output data-mo="oe"></output></div>
+            <div class="ctrl"><label>Doygunluk</label><input type="range" data-m="os" min="-100" max="100" step="1"><output data-mo="os"></output></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Dene</h3>
+        <ul class="try-list">
+          <li>Vinyet'i seç, sonra “Basılı tut” ile önceki hâle bak. Göz, vinyetli hâlde kendiliğinden merkeze gider.</li>
+          <li>Yumuşaklığı 0'a indir. Maskenin kenarı sertleşir ve göze batar.</li>
+        </ul>
+      </div>
+      <div class="vnote">Videoda konu hareket ettiği için maskenin de onu takip etmesi gerekir. Resolve'da bunu <b>Tracker</b>, Premiere'de maske takibi yapar. Örnek videoda “Güneşi vurgula”yı seç: güneş alçaldıkça maske yerinde kalır. Sonra “Güneşi takip et”i aç.</div>
+      <p class="muted">Lightroom'da aynı iş <b>Radyal / Doğrusal degrade</b> ile yapılır. Yeni sürümlerde “Gökyüzünü seç”, “Konuyu seç” gibi yapay zekâ maskeleri de vardır.</p>
+      <div class="btns">
+        <button class="b primary" data-act="hold">Basılı tut: önceki hâl</button>
+        <button class="b" data-act="reset" data-reset="mask">Sıfırla</button>
+        <button class="b" data-act="scopes">Scope'ları göster</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 Scope'lar -->
+  <section class="slide big" data-id="scopes" data-title="Scope'lar" data-mode="edit">
+    <div class="left"><div class="stage"></div><div class="scopes-host"></div></div>
+    <div class="side">
+      <p class="kicker">Ölçüm araçları</p>
+      <h2>Scope'lar: göz yanılır, grafik yanılmaz</h2>
+      <p class="muted">Ekran parlaklığı, odadaki ışık ve yorgun göz rengi yanlış gösterebilir. Colorist bu yüzden görüntüye ek olarak altındaki grafiklere de bakar.</p>
+      <div class="card"><h3>Waveform: parlaklık</h3><p class="muted">Yatay eksen görüntünün kendisi (soldan sağa), dikey eksen parlaklık (0 = siyah, 100 = beyaz). 100 çizgisine yapışan bölge patlamış beyaz, 0'a yapışan bölge ezilmiş siyahtır.</p><p class="try">Dene: Pozlamayı +2'ye çek, güneşin 100 çizgisine yapıştığını gör.</p></div>
+      <div class="card"><h3>RGB parade: kanal dengesi</h3><p class="muted">Aynı grafik, bu sefer kırmızı, yeşil ve mavi kanal yan yana. Gri ya da beyaz bir yüzeyde üç kanal aynı yükseklikte olmalıdır. Biri yüksekse görüntüde renk kayması (cast) vardır.</p><p class="try">Dene: Sıcaklığı +60 yap, kırmızının yükselip mavinin düştüğünü gör.</p></div>
+      <div class="card"><h3>Vectorscope: renk tonu ve doygunluk</h3><p class="muted">Merkez renksizliktir. Merkezden uzaklaştıkça renk doygunlaşır, açı ise rengin tonunu verir (R kırmızı, B mavi…). Kesik çizgi <b>ten rengi çizgisi</b>dir: sağlıklı bir cilt tonu bu çizginin üzerine düşer.</p><p class="try">Dene: Sıcaklığı iki uca götür, bulutun turuncuya ya da maviye kaydığını izle.</p></div>
+      <div class="card compact">
+        <div class="ctrl"><div class="row"><label>Pozlama</label><output data-out="ev"></output></div><input type="range" data-k="ev" min="-3" max="3" step="0.05" value="0"></div>
+        <div class="ctrl"><div class="row"><label>Kontrast</label><output data-out="con"></output></div><input type="range" data-k="con" min="-100" max="100" step="1" value="0"></div>
+        <div class="ctrl"><div class="row"><label>Sıcaklık</label><output data-out="temp"></output></div><input type="range" data-k="temp" class="temp" min="-100" max="100" step="1" value="0"></div>
+      </div>
+      <div class="vnote">Videoda scope'lar oynatma sırasında canlı akar. Örnek videoda güneş alçaldıkça waveform'un tepesinin nasıl indiğini izle.</div>
+      <div class="btns">
+        <button class="b primary" data-act="hold">Basılı tut: önceki hâl</button>
+        <button class="b" data-act="reset" data-reset="all">Sıfırla</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11 LUT -->
+  <section class="slide" data-id="lut" data-title="LUT" data-mode="edit">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">LUT</p>
+      <h2>LUT: hazır renk dönüşüm tablosu</h2>
+      <p>LUT (Look-Up Table), “bu renk girerse şu renk çıksın” diyen bir tablodur. Program her pikselin rengini tabloda arar ve karşılığıyla değiştirir.</p>
+      <div class="card">
+        <h3>Zincir</h3>
+        <div class="chain" id="lutChain"></div>
+        <label class="chk"><input type="checkbox" data-lut="log"> Log kayıt (soluk ham görüntü)</label>
+        <label class="chk"><input type="checkbox" data-lut="tech"> Teknik LUT: Log → Rec.709</label>
+      </div>
+      <div class="card">
+        <h3>Yaratıcı LUT</h3>
+        <div class="btns" id="lutBtns"></div>
+        <div class="ctrl" style="margin-top:10px"><div class="row"><label>LUT gücü</label><output id="lutAmtOut"></output></div><input type="range" id="lutAmt" min="0" max="1" step="0.01" value="1"></div>
+        <p class="muted" id="lutInfo"></p>
+      </div>
+      <div class="card">
+        <h3>Tablo nasıl çalışır</h3>
+        <p class="muted">İmleci görüntünün üzerinde gezdir: LUT'a giren ve çıkan renk burada görünür.</p>
+        <div class="io" id="lutIO" style="margin-top:8px">Bir yaratıcı LUT seç ve imleci görüntüde gezdir.</div>
+      </div>
+      <div class="card">
+        <h3>Dene</h3>
+        <ul class="try-list">
+          <li>“Log kayıt”ı aç: görüntü soluklaşır. “Teknik LUT”u açınca normale döner.</li>
+          <li>Sonra Log kaydı kapat, teknik LUT açık kalsın. Yanlış girişe uygulanan LUT görüntüyü bozar. LUT yalnızca kendisi için yapıldığı kamera ve renk uzayında doğru çalışır.</li>
+        </ul>
+      </div>
+      <table class="t">
+        <tr><th>Teknik LUT</th><th>Yaratıcı LUT</th></tr>
+        <tr><td>Bir renk uzayını diğerine çevirir (kameranın Log'u → Rec.709). Amaç doğruluk.</td><td>Bir görünüm (look) uygular. Amaç stil. Pozlama ve beyaz dengesi ondan <b>önce</b> düzeltilmelidir.</td></tr>
+      </table>
+      <div class="vnote">Videoda LUT'lar sette de kullanılır: kamera Log kaydederken monitörde teknik LUT ile normal görüntü izlenir.</div>
+      <div class="btns">
+        <button class="b" data-act="reset" data-reset="lut">Sıfırla</button>
+        <button class="b" data-act="scopes">Scope'ları göster</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12 Düğüm ve katman -->
+  <section class="slide" data-id="nodes" data-title="Düğüm ve katman" data-mode="nodes" data-split data-tags="Sıra: 1 → 2|Sıra: 2 → 1">
+    <div class="left"><div class="stage"></div></div>
+    <div class="side">
+      <p class="kicker">Düğüm ve katman mantığı</p>
+      <h2>Ayarların sırası sonucu değiştirir</h2>
+      <p>Resolve'da her ayar bir <b>düğümdür</b> (node), düğümler zincir hâlinde bağlanır. Premiere ve Lightroom'da aynı mantık ayar ve efekt katmanlarının sırasıdır. Burada aynı iki ayar iki farklı sırayla uygulanıyor: sol yarı bir sıra, sağ yarı ters sıra.</p>
+      <div class="seg" id="nexSeg"><button data-nex="1" class="on">Renk filtresi ↔ Siyah-beyaz</button><button data-nex="2">Pozlama ↑ ↔ Pozlama ↓</button></div>
+      <div class="card">
+        <div class="chain" id="chainL"></div>
+        <div class="chain" id="chainR" style="margin-top:8px"></div>
+        <label class="chk" id="quantRow"><input type="checkbox" id="nQuant" checked> Düğümler arası 8-bit (kırpma ve yuvarlama var)</label>
+      </div>
+      <div class="card" id="nodeText"></div>
+      <div class="card"><h3>Genel kural</h3><p class="muted">Önce düzeltme, sonra stil. Pozlama ve beyaz dengesi LUT'tan önce gelir. Maske ve HSL gibi ikincil ayarlar genellikle birincil düzeltmeden sonra gelir.</p></div>
+    </div>
+  </section>
+
+  <!-- 13 Çekim eşleştirme -->
+  <section class="slide" data-id="match" data-title="Çekim eşleştirme" data-mode="look" data-split data-tags="A · referans|B · eşleştir">
+    <div class="left"><div class="stage"></div><div class="scopes-host"></div></div>
+    <div class="side">
+      <p class="kicker">Tutarlılık</p>
+      <h2>Çekim eşleştirme</h2>
+      <p>Aynı sahnenin farklı çekimleri farklı kameralarla ya da farklı saatlerde çekilir. Kurguda yan yana gelince fark göze batar. Eşleştirmede referans çekime (A) bakarak diğerini (B) ona benzetirsin.</p>
+      <div class="card compact">
+        <div class="ctrl"><div class="row"><label>B · Pozlama</label><output data-fo="ev"></output></div><input type="range" data-f="ev" min="-2" max="2" step="0.05"></div>
+        <div class="ctrl"><div class="row"><label>B · Sıcaklık</label><output data-fo="temp"></output></div><input type="range" data-f="temp" class="temp" min="-100" max="100" step="1"></div>
+        <div class="ctrl"><div class="row"><label>B · Renk tonu</label><output data-fo="tint"></output></div><input type="range" data-f="tint" class="temp" min="-100" max="100" step="1"></div>
+      </div>
+      <div class="card"><div class="score" id="matchScore"></div><p class="muted" id="matchHint"></p></div>
+      <div class="btns"><button class="b" id="newShot">Yeni çekim</button><button class="b" data-act="scopes">Scope'ları gizle</button></div>
+      <div class="card"><h3>İpucu</h3><p class="muted">Waveform ve parade'de yatay eksen görüntünün kendisidir. Sol yarı A'yı, sağ yarı B'yi gösterir. Önce pozlamayla waveform'daki yükseklikleri, sonra sıcaklık ve renk tonuyla parade'deki kırmızı ve mavi kanalları eşitle.</p></div>
+      <p class="muted">Fotoğrafta bunun karşılığı bir seriyi tutarlı yapmaktır: bir fotoğrafı düzeltip ayarları diğerlerine kopyalamak (Lightroom'da “Senkronize et”). Işık değiştiyse her kareye yine küçük düzeltme gerekir.</p>
+    </div>
+  </section>
+
+  <!-- 14 Çıkış formatları -->
+  <section class="slide" data-id="display" data-title="Çıkış formatları" data-mode="display" data-split data-tags="Kalibre monitör|Seçilen ekran">
+    <div class="left"><div class="stage"></div></div>
+    <div class="side">
+      <p class="kicker">Çıkış</p>
+      <h2>Aynı dosya, farklı ekran</h2>
+      <p>Sen ne kadar özenle çalışırsan çalış, izleyici görüntüyü kendi ekranında görür. Bu yüzden düzeltme kalibre bir monitörde yapılır ve doğru çıkış formatı seçilir. Sağ yarı, seçilen ekranın görüntüyü yaklaşık nasıl gösterdiğinin bir simülasyonudur.</p>
+      <div class="btns" id="dispBtns"></div>
+      <p class="muted" id="dispText"></p>
+      <table class="t">
+        <tr><th>Nereye</th><th>Fotoğraf</th><th>Video</th></tr>
+        <tr><td><b>Web, sosyal medya</b></td><td>sRGB, JPEG 8-bit (ya da HEIC/AVIF)</td><td>Rec.709, H.264 / H.265</td></tr>
+        <tr><td><b>Baskı</b></td><td>Adobe RGB ya da ProPhoto, TIFF 16-bit</td><td>—</td></tr>
+        <tr><td><b>TV / yayın</b></td><td>—</td><td>Rec.709, gamma 2.4</td></tr>
+        <tr><td><b>HDR</b></td><td>Gain map'li HDR fotoğraf (yeni telefon ve tarayıcılar)</td><td>Rec.2020 + PQ (HDR10, Dolby Vision) ya da HLG (yayın)</td></tr>
+        <tr><td><b>Sinema</b></td><td>—</td><td>DCI-P3, DCP paketi</td></tr>
+      </table>
+      <p class="muted">HDR'de parlak alanlar SDR'nin çok üstüne çıkabilir. HDR için grade yapılan bir görüntünün SDR sürümü ayrıca kontrol edilmelidir.</p>
+    </div>
+  </section>
+
+  <!-- 15 Uygulama haritası -->
+  <section class="slide" data-id="appmap" data-title="Uygulama haritası" data-mode="none">
+    <div class="mapbox" id="mapbox">
+      <div class="mapin" id="mapin"></div>
+      <div class="ax" style="left:64px;bottom:22px">◀ Kolay, hızlı</div>
+      <div class="ax" style="right:30px;bottom:22px">Profesyonel, derin ▶</div>
+      <div class="ax" style="left:8px;top:30px;writing-mode:vertical-rl;transform:rotate(180deg)">Pahalı ▲</div>
+      <div class="ax" style="left:8px;bottom:50px;writing-mode:vertical-rl;transform:rotate(180deg)">▼ Ücretsiz</div>
+    </div>
+    <div class="side">
+      <p class="kicker">Uygulamalar</p>
+      <h2>Hangi program, kimin için?</h2>
+      <div class="legend"><span><i style="background:var(--accent)"></i>Video</span><span><i style="background:var(--cool)"></i>Fotoğraf</span><span><i style="background:var(--green)"></i>Mobil</span></div>
+      <div class="seg" id="mapFilter"><button data-f="all" class="on">Hepsi</button><button data-f="video">Video</button><button data-f="foto">Fotoğraf</button><button data-f="mobil">Mobil</button></div>
+      <div class="card" id="appCard"><p class="muted">Haritada bir uygulamaya tıkla.</p></div>
+      <p class="muted">Konumlar yaklaşık ve yoruma dayalıdır. Fiyatlar Kasım 2026 itibarıyla ABD fiyatlarıdır, bölgeye ve kampanyaya göre değişir.</p>
+    </div>
+  </section>
+
+  <!-- 16 Uygulama tablosu -->
+  <section class="slide full" data-id="apptable" data-title="Uygulama tablosu" data-mode="none">
+    <div class="wrap">
+      <div><p class="kicker">Uygulamalar</p><h2>Artılar ve eksiler</h2></div>
+      <div class="seg" id="tblFilter" style="max-width:420px"><button data-f="video" class="on">Video</button><button data-f="foto">Fotoğraf</button><button data-f="mobil">Mobil</button><button data-f="all">Hepsi</button></div>
+      <table class="t cards" id="appTable"></table>
+      <p class="muted">Fiyatlar Kasım 2026 itibarıyla ABD fiyatlarıdır ve yaklaşıktır. Türkiye fiyatları, vergiler ve kampanyalar farklı olabilir. Satın almadan önce üreticinin sitesine bak.</p>
+    </div>
+  </section>
+
+  <!-- 17 İş akışı -->
+  <section class="slide full" data-id="workflow" data-title="İş akışı" data-mode="none">
+    <div class="wrap">
+      <div><p class="kicker">İş akışı</p><h2>Çekimden ekrana: adım adım</h2><p class="muted" style="margin-top:6px">Bir adıma tıklarsan ilgili slayta gidersin.</p></div>
+      <div class="flow" id="flow"></div>
+      <div class="card">
+        <h3>Renk yönetimi ve ACES</h3>
+        <p class="muted">Farklı kameralar renkleri farklı biçimlerde kaydeder. ACES gibi renk yönetimi sistemleri hepsini önce ortak ve geniş bir renk uzayına çevirir. Düzeltme orada yapılır, en son hedef ekrana (Rec.709, HDR, sinema) dönüştürülür. Böylece aynı grade farklı çıkışlarda tutarlı kalır. ACES bir “look” değil, bir iş akışı çerçevesidir.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 18 Mini oyun -->
+  <section class="slide" data-id="game" data-title="Mini oyun" data-mode="game" data-split data-tags="Hedef|Senin denemen">
+    <div class="left"><div class="stage"></div><div class="scopes-host" hidden></div></div>
+    <div class="side">
+      <p class="kicker">Mini oyun</p>
+      <h2>Hedef görüntüyü yakala</h2>
+      <p class="muted">Sol yarı hedef, sağ yarı senin denemen. Kaydırıcılarla sağ yarıyı sola benzet, sonra “Kontrol et”e bas. Çizgiyi sürükleyerek karşılaştırabilirsin.</p>
+      <div class="card"><b id="gameRound"></b><p class="muted" id="gameName"></p></div>
+      <div class="card compact">
+        <div class="ctrl"><div class="row"><label>Pozlama</label><output data-go="ev"></output></div><input type="range" data-g="ev" min="-2" max="2" step="0.05"></div>
+        <div class="ctrl"><div class="row"><label>Kontrast</label><output data-go="con"></output></div><input type="range" data-g="con" min="-100" max="100" step="1"></div>
+        <div class="ctrl"><div class="row"><label>Sıcaklık</label><output data-go="temp"></output></div><input type="range" data-g="temp" class="temp" min="-100" max="100" step="1"></div>
+        <div class="ctrl"><div class="row"><label>Renk tonu</label><output data-go="tint"></output></div><input type="range" data-g="tint" class="temp" min="-100" max="100" step="1"></div>
+        <div class="ctrl"><div class="row"><label>Doygunluk</label><output data-go="sat"></output></div><input type="range" data-g="sat" min="-100" max="100" step="1"></div>
+      </div>
+      <div class="btns"><button class="b primary" id="gCheck">Kontrol et</button><button class="b" id="gNext" hidden>Sonraki tur</button><button class="b" id="gNew">Yeni oyun</button><button class="b" data-act="scopes">Scope'ları göster</button></div>
+      <div class="card" id="gResult" hidden></div>
+      <p class="muted">Üstten <b>Video</b>'yu seçersen aynı oyunu hareketli görüntüyle oynarsın.</p>
+    </div>
+  </section>
+
+  <!-- 19 Kopya kağıdı -->
+  <section class="slide full" data-id="cheat" data-title="Kopya kağıdı" data-mode="none">
+    <div class="wrap">
+      <div style="display:flex;align-items:end;gap:16px;flex-wrap:wrap"><div><p class="kicker">Özet</p><h2>Kopya kağıdı: hangi sorun, hangi araç?</h2></div><button class="b noprint" onclick="print()" style="margin-left:auto">Yazdır / PDF</button></div>
+      <table class="t cards">
+        <tr><th>Sorun</th><th>Araç</th><th>Nereye bak</th></tr>
+        <tr><td><b>Görüntü çok karanlık ya da aydınlık</b></td><td>Pozlama</td><td>Waveform</td></tr>
+        <tr><td><b>Beyazlar patlamış, siyahlar ezilmiş</b></td><td>Pozlama ↓, Gain ve Lift, eğrinin uç noktaları</td><td>Waveform'un 0 ve 100 çizgileri</td></tr>
+        <tr><td><b>Renk kayması (mavi, yeşil, turuncu)</b></td><td>Sıcaklık, renk tonu, Gamma tekeri</td><td>RGB parade: gri yüzeyde kanallar eşit mi?</td></tr>
+        <tr><td><b>Görüntü sönük, düz</b></td><td>Kontrast, S-eğrisi</td><td>Waveform: tonlar yayılmış mı?</td></tr>
+        <tr><td><b>Renkler abartılı ya da soluk</b></td><td>Doygunluk, canlılık</td><td>Vectorscope: bulutun büyüklüğü</td></tr>
+        <tr><td><b>Ten rengi tuhaf</b></td><td>HSL / qualifier ile ten seçimi</td><td>Vectorscope'taki ten çizgisi</td></tr>
+        <tr><td><b>Gökyüzü sönük</b></td><td>HSL (mavi) ya da üstte degrade maske</td><td>Göz ve vectorscope</td></tr>
+        <tr><td><b>Bakış dağılıyor</b></td><td>Vinyet, power window</td><td>Göz</td></tr>
+        <tr><td><b>Log görüntü soluk</b></td><td>Teknik LUT ya da renk yönetimi</td><td>Waveform</td></tr>
+        <tr><td><b>İki çekim birbirini tutmuyor</b></td><td>Pozlama, beyaz dengesi ile eşleştirme</td><td>Waveform ve parade, yan yana</td></tr>
+        <tr><td><b>Başka ekranda farklı görünüyor</b></td><td>Kalibre monitörde düzelt, doğru çıkış formatı</td><td>Farklı cihazlarda kontrol</td></tr>
+      </table>
+      <div class="card">
+        <h3>Altın kurallar</h3>
+        <ol class="try-list">
+          <li>Önce düzelt, sonra stil ver.</li>
+          <li>Scope'a güven, yorgun göze değil. Ara ver, gözünü dinlendir.</li>
+          <li>Ten rengini koru. İzleyici en çok yüzdeki hatayı fark eder.</li>
+          <li>Az çoğu zaman daha iyidir. Bir ayarı abarttığını düşünüyorsan yarıya indir.</li>
+          <li>Sık sık orijinalle karşılaştır (önce / sonra).</li>
+          <li>Kalibre bir ekranda çalış, sonucu telefonda da kontrol et.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+  </main>
+
+  <footer>
+    <button class="b" id="prev">◀ Geri</button>
+    <button id="count" title="İçindekiler"></button>
+    <span class="muted">Klavyede <kbd>←</kbd> <kbd>→</kbd> ile slayt değiştirebilirsin</span>
+    <button class="b" id="next">İleri ▶</button>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim" hidden></div>
+<div id="termPop" hidden></div>
+<aside class="panel" id="glossPanel" hidden>
+  <div class="ph"><h3>Sözlük</h3><button class="xbtn" data-close>✕</button></div>
+  <input type="search" id="glossQ" placeholder="Terim ara (ör. LUT, gamma, HDR)">
+  <div class="pb"><dl class="gl" id="glossList"></dl></div>
+</aside>
+<aside class="panel" id="tocPanel" hidden>
+  <div class="ph"><h3>İçindekiler</h3><button class="xbtn" data-close>✕</button></div>
+  <div class="pb toc" id="tocList"></div>
+</aside>
+<input type="file" id="file" accept="image/*,video/*" hidden>
+<input type="file" id="cubeFile" accept=".cube" hidden>
+
+<script>
+// =================== Örnek sahne (kodla çizilir; t verilirse hareketli) ===================
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mixHex=(a,b,t)=>{const A=hexRgb(a),B=hexRgb(b);return`rgb(${A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')})`;};
+function sunK(t){return t==null?0:.5-.5*Math.cos(t*2*Math.PI/20);}
+function sunPos(t){return{x:.68,y:.58*(.74+.12*sunK(t))};}
+function drawScene(x,w,h,t){
+  const T=t||0,anim=t!=null,k=sunK(t),hz=h*.58,s=w/1600;
+  const sx=w*.68,sy=hz*(.74+.12*k);
+  let g=x.createLinearGradient(0,0,0,hz);
+  g.addColorStop(0,mixHex('#35588a','#2a3c6a',k));g.addColorStop(.55,mixHex('#8fa3b8','#9a8ca6',k));g.addColorStop(1,mixHex('#efc390','#f29a62',k));
+  x.fillStyle=g;x.fillRect(0,0,w,hz);
+  g=x.createRadialGradient(sx,sy,0,sx,sy,w*.35);
+  g.addColorStop(0,'rgba(255,248,225,1)');g.addColorStop(.05,'rgba(255,236,190,.95)');g.addColorStop(.3,'rgba(255,200,140,.35)');g.addColorStop(1,'rgba(255,200,140,0)');
+  x.fillStyle=g;x.fillRect(0,0,w,h);
+  x.fillStyle='rgba(255,235,220,.35)';
+  for(let i=0;i<9;i++){const cx=((i*.13+.15+T*.008*(1+(i%3)*.5))%1.2-.1)*w,cy=h*(.12+.06*Math.sin(i*2.1));x.beginPath();x.ellipse(cx,cy,w*.09,h*.018,0,0,7);x.fill();}
+  function ridge(base,amp,f,col,seed){
+    x.beginPath();x.moveTo(0,h);
+    for(let i=0;i<=w;i+=4){const q=i/w;const y=base-amp*(.5+.3*Math.sin(q*f+seed)+.15*Math.sin(q*f*2.7+seed*3)+.07*Math.sin(q*f*7.1+seed));x.lineTo(i,y);}
+    x.lineTo(w,h);x.closePath();x.fillStyle=col;x.fill();
+  }
+  ridge(hz,h*.22,6,'#7e8ea6',1.3);ridge(hz,h*.15,9,'#56667c',4.1);ridge(hz+2,h*.08,13,'#344236',2.2);
+  g=x.createLinearGradient(0,hz,0,h);
+  g.addColorStop(0,mixHex('#c9a98a','#d0906a',k));g.addColorStop(.35,'#5e7389');g.addColorStop(1,'#1d2a38');
+  x.fillStyle=g;x.fillRect(0,hz,w,h-hz);
+  for(let i=0;i<26;i++){
+    const a=anim?.3+.2*Math.sin(i*2.3+T*4):.45;
+    x.fillStyle=`rgba(255,230,190,${a})`;
+    const yy=hz+(6+i*i*.55)*s,ww=w*.05*(1+i*.12);
+    x.fillRect(sx-ww/2+Math.sin(i*1.7+T*2.5)*10*s,yy,ww,(1.5+i*.08)*s);
+  }
+  x.fillStyle='#1a2419';x.beginPath();x.moveTo(0,h);x.lineTo(0,h*.74);x.quadraticCurveTo(w*.2,h*.7,w*.36,h*.86);x.lineTo(w*.4,h);x.fill();
+  x.fillStyle='#2b1e14';x.fillRect(w*.115,h*.36,w*.012,h*.4);
+  x.fillStyle='#22351f';
+  [[.12,.33,.07],[.085,.4,.055],[.155,.41,.058],[.12,.45,.065],[.1,.27,.045]].forEach(([a,b,r])=>{x.beginPath();x.arc(w*a,h*b,w*r,0,7);x.fill();});
+  x.fillStyle='rgba(120,160,80,.35)';x.beginPath();x.arc(w*.14,h*.3,w*.035,0,7);x.fill();
+  const cw=w*.26,ch=h*.17,cx0=w-cw-w*.025,cy0=h-ch-h*.035;
+  x.fillStyle='#111';x.fillRect(cx0-6*s,cy0-6*s,cw+12*s,ch+12*s);
+  const cols=['#c8463c','#4f9a4a','#3a5fb0','#d9a07e','#e6c33a','#8a5aa6','#f2f2f2','#b4b4b4','#767676','#454545','#1e1e1e','#7fb6c9'];
+  const cwn=cw/6,chn=ch/2;
+  cols.forEach((col,i)=>{x.fillStyle=col;x.fillRect(cx0+(i%6)*cwn+2*s,cy0+Math.floor(i/6)*chn+2*s,cwn-4*s,chn-4*s);});
+}
+const GRAY_UV=[.8233,.9225]; // renk kartındaki orta gri kutu
+
+// =================== WebGL ===================
+const canvas=document.createElement('canvas');
+const gl=canvas.getContext('webgl',{preserveDrawingBuffer:true});
+gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+const frame=document.createElement('div');frame.className='frame';
+const splitLine=document.createElement('div');splitLine.className='split-line';
+const tagL=document.createElement('div');tagL.className='tag l';
+const tagR=document.createElement('div');tagR.className='tag r';
+const pickDot=document.createElement('div');pickDot.className='pick-dot';
+const outline=document.createElement('div');outline.className='mask-outline';
+frame.append(canvas,splitLine,tagL,tagR,pickDot,outline);
+
+const vs=`attribute vec2 p;varying vec2 v;void main(){v=p*0.5+0.5;gl_Position=vec4(p,0.,1.);}`;
+const fs=`precision highp float;varying vec2 v;
+uniform sampler2D img,curve,crLut,techLut;
+uniform float pmode,split,zone;
+uniform float ev,con,temp,tint,sat,vib;
+uniform vec3 lift,gam,gain;
+uniform float qOn,qSoft,qShow,wShape,wSoft,wInv,mShow,secOff;
+uniform vec3 qC,qR,qAdj;uniform vec2 wC,wR;uniform vec4 wAdj;
+uniform float logSim,techOn,crOn,crAmt,crN,techN;
+uniform vec4 lA,lB,tA,tB;uniform vec3 lS,lH,tS,tH;
+uniform float nA,nB,nQuant,camEv,fixEv,showRec;
+const vec3 LW=vec3(.2126,.7152,.0722);
+float gQ,gM;
+vec3 rgb2hsv(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);float e=1e-10;return vec3(abs(q.z+(q.w-q.y)/(6.*d+e)),d/(q.x+e),q.x);}
+vec3 hsv2rgb(vec3 c){vec4 K=vec4(1.,2./3.,1./3.,3.);vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y);}
+vec3 toLin(vec3 c){return pow(max(c,0.),vec3(2.2));}
+vec3 toGam(vec3 c){return pow(max(c,0.),vec3(1./2.2));}
+vec3 logEnc(vec3 l){return clamp((log2(max(l,vec3(1e-5)))+7.)/11.,0.,1.);}
+vec3 lut3d(sampler2D t,vec3 c,float N){
+  c=clamp(c,0.,1.);
+  float bs=c.b*(N-1.);float b0=floor(bs);float f=bs-b0;float b1=min(b0+1.,N-1.);
+  float x=(c.r*(N-1.)+.5)/(N*N);float y=(c.g*(N-1.)+.5)/N;
+  return mix(texture2D(t,vec2(x+b0/N,y)).rgb,texture2D(t,vec2(x+b1/N,y)).rgb,f);
+}
+vec3 wb(vec3 l,float tp,float tn){return l*vec3(1.+tp*.3,1.+tp*.04,1.-tp*.3)*vec3(1.+tn*.12,1.-tn*.2,1.+tn*.12);}
+vec3 base(vec3 c){
+  vec3 g=toGam(wb(toLin(c)*exp2(ev),temp,tint));
+  g=(g-.5)*con+.5;
+  float y=dot(g,LW);
+  float s=max(max(g.r,g.g),g.b)-min(min(g.r,g.g),g.b);
+  return mix(vec3(y),g,(1.+sat)*(1.+vib*(1.-clamp(s*1.5,0.,1.))));
+}
+vec3 grade(vec3 c){
+  if(logSim>.5)c=logEnc(toLin(c));
+  vec3 g=base(c);
+  if(techOn>.5)g=lut3d(techLut,g,techN);
+  g=max(g,0.)*gain;g=g+lift*(1.-g);g=pow(max(g,0.),1./gam);
+  g=clamp(g,0.,1.)*(255./256.)+.5/256.;
+  g=vec3(texture2D(curve,vec2(g.r,.5)).r,texture2D(curve,vec2(g.g,.5)).g,texture2D(curve,vec2(g.b,.5)).b);
+  if(crOn>.5)g=mix(g,lut3d(crLut,g,crN),crAmt);
+  if(secOff<.5){
+    vec3 hsv=rgb2hsv(g);
+    float y=dot(g,LW);
+    float dh=abs(fract(hsv.x-qC.x+.5)-.5);
+    float w=(1.-smoothstep(qR.x,qR.x+qSoft,dh))*(1.-smoothstep(qR.y,qR.y+qSoft*2.,abs(hsv.y-qC.y)))*(1.-smoothstep(qR.z,qR.z+qSoft*2.,abs(y-qC.z)))*qOn;
+    gQ=w;
+    vec3 a=hsv2rgb(vec3(fract(hsv.x+qAdj.x),clamp(hsv.y*(1.+qAdj.y),0.,1.),hsv.z))*exp2(qAdj.z);
+    g=mix(g,clamp(a,0.,1.),w);
+    vec2 p=vec2(v.x,1.-v.y);vec2 q=(p-wC)/max(wR,vec2(1e-3));
+    float d=wShape<.5?length(q):max(abs(q.x),abs(q.y));
+    float mi=1.-smoothstep(1.-wSoft,1.0001,d);
+    if(wInv>.5)mi=1.-mi;
+    gM=mi;
+    g=toGam(toLin(clamp(g,0.,1.))*exp2(mix(wAdj.z,wAdj.x,mi)));
+    float yy=dot(g,LW);
+    g=mix(vec3(yy),g,1.+mix(wAdj.w,wAdj.y,mi));
+  }
+  return clamp(g,0.,1.);
+}
+vec3 look(vec3 c,vec4 A,vec4 B,vec3 S,vec3 H){
+  vec3 g=clamp(toGam(wb(toLin(c)*exp2(A.x),A.y,A.z)),0.,1.);
+  g=(g-.5)*A.w+.5;
+  float y=dot(clamp(g,0.,1.),LW);
+  g=mix(vec3(y),g,B.x);
+  g+=B.w*((1.-y)*(S-.5)+y*(H-.5));
+  g=B.y+g*(1.-B.y);
+  return clamp(g,0.,1.);
+}
+vec3 nodeOp(vec3 c,float op){
+  if(op<1.5)return vec3(dot(c,LW));
+  if(op<2.5)return c*vec3(1.2,1.,.68);
+  if(op<3.5)return toGam(toLin(c)*16.);
+  return toGam(toLin(c)*.0625);
+}
+vec3 chain(vec3 c,float a,float b){
+  c=nodeOp(c,a);
+  if(nQuant>.5)c=floor(clamp(c,0.,1.)*255.+.5)/255.;
+  return clamp(nodeOp(c,b),0.,1.);
+}
+vec3 rawPipe(vec3 c,float r709){
+  vec3 l=toLin(c)*exp2(camEv);
+  vec3 rec=r709>.5?clamp(toGam(l),0.,1.):logEnc(l);
+  if(showRec>.5)return rec;
+  vec3 l2=r709>.5?toLin(rec):exp2(rec*11.-7.);
+  return clamp(toGam(l2*exp2(fixEv)),0.,1.);
+}
+void main(){
+  gQ=0.;gM=0.;
+  vec3 c=texture2D(img,vec2(v.x,1.-v.y)).rgb;
+  vec3 o;
+  bool L=v.x<split;
+  if(pmode<.5){
+    o=L?c:grade(c);
+    if(zone>.5){
+      float y=dot(clamp(base(c),0.,1.),LW);
+      float w=zone<1.5?1.-y:(zone<2.5?clamp(-y*log(max(y,1e-4))*2.718,0.,1.):y);
+      o=vec3(y*.28)+w*vec3(1.,.55,.22);
+    }
+    if(qShow>.5&&!L)o=vec3(gQ);
+    if(mShow>.5&&!L)o=vec3(gM);
+  }
+  else if(pmode<1.5){o=L?c:look(c,lA,lB,lS,lH);}
+  else if(pmode<2.5){vec3 g=grade(c);o=L?g:look(g,lA,lB,lS,lH);}
+  else if(pmode<3.5){o=L?chain(c,nA,nB):chain(c,nB,nA);}
+  else if(pmode<4.5){o=rawPipe(c,L?1.:0.);}
+  else{o=L?look(c,tA,tB,tS,tH):look(c,lA,lB,lS,lH);}
+  gl_FragColor=vec4(clamp(o,0.,1.),1.);
+}`;
+function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o;}
+const prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,vs));gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);
+if(!gl.getProgramParameter(prog,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const loc=gl.getAttribLocation(prog,'p');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const U={};
+('img curve crLut techLut pmode split zone ev con temp tint sat vib lift gam gain qOn qSoft qShow wShape wSoft wInv mShow secOff qC qR qAdj wC wR wAdj '+
+ 'logSim techOn crOn crAmt crN techN lA lB tA tB lS lH tS tH nA nB nQuant camEv fixEv showRec').split(' ').forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+gl.uniform1i(U.img,0);gl.uniform1i(U.curve,1);gl.uniform1i(U.crLut,2);gl.uniform1i(U.techLut,3);
+function makeTex(unit){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);
+  [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(k=>gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE));
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array(3));
+  gl.activeTexture(gl.TEXTURE0);return t;}
+const tex=makeTex(0),curveTex=makeTex(1),crTex=makeTex(2),techTex=makeTex(3);
+function uploadData(unit,t,w,h,data){gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,w,h,0,gl.RGB,gl.UNSIGNED_BYTE,data);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);}
+let imgW=1600,imgH=1000;
+function uploadFrame(src){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);}
+function setDims(w,h){imgW=w;imgH=h;canvas.width=w;canvas.height=h;fit();}
+
+// =================== Scope'lar ===================
+const scopesEl=document.createElement('div');
+scopesEl.innerHTML=`<div class="scopes">
+  <div class="scope"><canvas id="sWave"></canvas><span class="name">Waveform</span></div>
+  <div class="scope"><canvas id="sParade"></canvas><span class="name">RGB parade</span></div>
+  <div class="scope"><canvas id="sVec"></canvas><span class="name">Vectorscope</span></div>
+</div>
+<div class="clip"><span id="clipHi"></span><span id="clipLo"></span></div>`;
+const SAMPLE_W=320;
+const sampleC=document.createElement('canvas');const sampleX=sampleC.getContext('2d',{willReadFrequently:true});
+const lumaOf=(r,g,b)=>0.2126*r+0.7152*g+0.0722*b;
+function sizeCanvas(c){const w=c.clientWidth,h=c.clientHeight;if(c.width!==w||c.height!==h){c.width=w;c.height=h;}return [w,h];}
+function intensity(count,ref){return Math.min(255,Math.log1p(count)*255/Math.log1p(ref));}
+function drawWaveGrid(x,w,h,top,bot){
+  x.strokeStyle='rgba(255,255,255,.14)';x.fillStyle='rgba(255,255,255,.45)';x.font='10px system-ui';x.lineWidth=1;
+  [0,25,50,75,100].forEach(v=>{const y=Math.round(bot-(bot-top)*v/100)+.5;x.beginPath();x.moveTo(26,y);x.lineTo(w,y);x.stroke();x.fillText(v,4,y+3);});
+}
+function drawWave(c,data,sw,sh,mode){
+  const [w,h]=sizeCanvas(c);if(!w)return;const x=c.getContext('2d');
+  const top=20,bot=h-8,L=28,gw=w-L-4;
+  const id=x.createImageData(w,h);const px=id.data;
+  const chans=mode==='parade'?[0,1,2]:['y'];
+  const segW=gw/chans.length;
+  const bins=new Uint32Array(w*h);
+  const N=sw*sh;
+  for(let i=0;i<N;i++){
+    const r=data[i*4]/255,g=data[i*4+1]/255,b=data[i*4+2]/255;
+    const col=i%sw;
+    for(let ci=0;ci<chans.length;ci++){const ch=chans[ci];
+      const v=ch==='y'?lumaOf(r,g,b):(ch===0?r:ch===1?g:b);
+      const xx=Math.floor(L+ci*segW+col/sw*(segW-4));
+      const yy=Math.round(bot-(bot-top)*v);
+      bins[yy*w+xx]++;}
+  }
+  const ref=sh*0.25*(gw/chans.length/sw<1?sw/(gw/chans.length):1);
+  const tint=mode==='parade'?null:[150,255,170];
+  for(let yy=0;yy<h;yy++)for(let xx=0;xx<w;xx++){
+    const n=bins[yy*w+xx];if(!n)continue;
+    const a=intensity(n,ref);const o=(yy*w+xx)*4;
+    let col=tint;
+    if(!col){const ci=Math.min(2,Math.floor((xx-L)/segW));col=[[255,80,80],[90,240,110],[90,150,255]][ci];}
+    px[o]=col[0]*a/255;px[o+1]=col[1]*a/255;px[o+2]=col[2]*a/255;px[o+3]=255;
+  }
+  x.putImageData(id,0,0);
+  drawWaveGrid(x,w,h,top,bot);
+  if(mode==='parade'){x.strokeStyle='rgba(255,255,255,.18)';for(let i=1;i<3;i++){const xx=Math.round(L+i*segW)-2.5;x.beginPath();x.moveTo(xx,top-6);x.lineTo(xx,h);x.stroke();}}
+}
+const toCbCr=(r,g,b)=>{const y=lumaOf(r,g,b);return [(b-y)/1.8556,(r-y)/1.5748];};
+function drawVec(c,data,sw,sh){
+  const [w,h]=sizeCanvas(c);if(!w)return;const x=c.getContext('2d');
+  const cx=w/2,cy=h/2+6,R=Math.min(w,h-12)/2-8,S=R/0.5;
+  const id=x.createImageData(w,h);const px=id.data;const bins=new Uint32Array(w*h);
+  const N=sw*sh;
+  for(let i=0;i<N;i++){
+    const [cb,cr]=toCbCr(data[i*4]/255,data[i*4+1]/255,data[i*4+2]/255);
+    const xx=Math.round(cx+cb*S),yy=Math.round(cy-cr*S);
+    if(xx>=0&&xx<w&&yy>=0&&yy<h)bins[yy*w+xx]++;
+  }
+  for(let i=0;i<w*h;i++){const n=bins[i];if(!n)continue;
+    const a=intensity(n,N*0.004);const o=i*4;px[o]=a*.75;px[o+1]=a;px[o+2]=a*.8;px[o+3]=255;}
+  x.putImageData(id,0,0);
+  x.strokeStyle='rgba(255,255,255,.15)';x.lineWidth=1;
+  x.beginPath();x.arc(cx,cy,R,0,7);x.stroke();
+  x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+  x.font='10px system-ui';
+  [['R',1,0,0,'#ff6b6b'],['Yl',1,1,0,'#ffd35a'],['G',0,1,0,'#6bff8a'],['Cy',0,1,1,'#6be7ff'],['B',0,0,1,'#7a9bff'],['Mg',1,0,1,'#ff7ae6']].forEach(([n,r,g,b,col])=>{
+    const [cb,cr]=toCbCr(r*.75,g*.75,b*.75);const xx=cx+cb*S,yy=cy-cr*S;
+    x.strokeStyle=col;x.globalAlpha=.7;x.strokeRect(xx-4,yy-4,8,8);x.globalAlpha=1;
+    x.fillStyle=col;x.fillText(n,xx+(cb>0?7:-7-x.measureText(n).width),yy+(cr>0?-5:12));
+  });
+  const [scb,scr]=toCbCr(.87,.65,.53);const len=Math.hypot(scb,scr);
+  x.strokeStyle='rgba(255,200,160,.55)';x.setLineDash([4,4]);x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+scb/len*R,cy-scr/len*R);x.stroke();x.setLineDash([]);
+}
+let scopePending=false;
+function scheduleScopes(){
+  if(scopePending)return;
+  if(srcKind==='video'&&playing&&frameN%3)return;
+  scopePending=true;requestAnimationFrame(()=>{scopePending=false;updateScopes();});
+}
+function updateScopes(){
+  if(!scopesEl.isConnected||scopesEl.closest('[hidden]'))return;
+  const sw=SAMPLE_W,sh=Math.max(1,Math.round(SAMPLE_W*imgH/imgW));
+  sampleC.width=sw;sampleC.height=sh;sampleX.drawImage(canvas,0,0,sw,sh);
+  const data=sampleX.getImageData(0,0,sw,sh).data;
+  drawWave(document.getElementById('sWave'),data,sw,sh,'luma');
+  drawWave(document.getElementById('sParade'),data,sw,sh,'parade');
+  drawVec(document.getElementById('sVec'),data,sw,sh);
+  let hi=0,lo=0;const N=sw*sh;
+  for(let i=0;i<N;i++){const y=lumaOf(data[i*4],data[i*4+1],data[i*4+2]);if(y>=253)hi++;else if(y<=2)lo++;}
+  const f=v=>'%'+(v/N*100).toLocaleString('tr-TR',{maximumFractionDigits:1});
+  const H=document.getElementById('clipHi'),Lo=document.getElementById('clipLo');
+  H.textContent='Patlamış beyaz: '+f(hi);H.className=hi/N>.005?'bad':'';
+  Lo.textContent='Ezilmiş siyah: '+f(lo);Lo.className=lo/N>.005?'bad':'';
+}
+
+// =================== Durum ===================
+const slides=[...document.querySelectorAll('.slide')];let cur=0;
+const sid=()=>slides[cur].dataset.id;
+const goId=id=>go(slides.findIndex(s=>s.dataset.id===id));
+let hold=false,picking=false,forceCrOff=false;
+let srcKind='photo',playing=true,frameN=0;
+const LP=o=>Object.assign({ev:0,temp:0,tint:0,con:1,sat:1,fade:0,split:0,sh:[.5,.5,.5],hi:[.5,.5,.5]},o);
+const state={ev:0,con:0,temp:0,tint:0,sat:0,vib:0};
+slides.forEach(s=>{if(s.hasAttribute('data-split'))s.dataset.sp=s.dataset.id==='raw'?.72:.5;});
+
+function setLookU(p,P){gl.uniform4f(U[p+'A'],P.ev,P.temp,P.tint,P.con);gl.uniform4f(U[p+'B'],P.sat,P.fade,0,P.split);gl.uniform3fv(U[p+'S'],P.sh);gl.uniform3fv(U[p+'H'],P.hi);}
+function setCommon(){
+  const id=sid();
+  gl.uniform1f(U.ev,state.ev);gl.uniform1f(U.con,1+state.con/100);gl.uniform1f(U.temp,state.temp/100);
+  gl.uniform1f(U.tint,state.tint/100);gl.uniform1f(U.sat,state.sat/100);gl.uniform1f(U.vib,state.vib/100);
+  gl.uniform1f(U.zone,(!hold&&id==='wheels')?zoneSel:0);
+  const wv=wheelVals();gl.uniform3fv(U.lift,wv.lift);gl.uniform3fv(U.gam,wv.gam);gl.uniform3fv(U.gain,wv.gain);
+  gl.uniform1f(U.qOn,Q.on);gl.uniform3f(U.qC,Q.h,Q.s,Q.l);gl.uniform3f(U.qR,Q.hw,Q.sw,Q.lw);gl.uniform1f(U.qSoft,Q.soft);gl.uniform3f(U.qAdj,Q.dh/360,Q.ds/100,Q.dl/100);
+  gl.uniform1f(U.qShow,id==='hsl'&&Q.show&&!hold&&!picking?1:0);
+  gl.uniform2f(U.wC,M.x,M.y);gl.uniform2f(U.wR,M.rx,M.ry);gl.uniform1f(U.wShape,M.shape);gl.uniform1f(U.wSoft,M.soft);gl.uniform1f(U.wInv,M.inv);
+  gl.uniform4f(U.wAdj,M.ie,M.is/100,M.oe,M.os/100);
+  gl.uniform1f(U.mShow,id==='mask'&&M.show&&!hold&&!picking?1:0);
+  gl.uniform1f(U.secOff,picking?1:0);
+  gl.uniform1f(U.logSim,LS.log);gl.uniform1f(U.techOn,LS.tech);gl.uniform1f(U.techN,TECH_N);
+  gl.uniform1f(U.crOn,LS.cr!=='none'&&!forceCrOff?1:0);gl.uniform1f(U.crAmt,LS.amt);gl.uniform1f(U.crN,LS.N);
+  const ex=NEX[nodeEx];gl.uniform1f(U.nA,ex.a);gl.uniform1f(U.nB,ex.b);gl.uniform1f(U.nQuant,nodeEx===2&&!document.getElementById('nQuant').checked?0:1);
+  gl.uniform1f(U.camEv,RW.camEv);gl.uniform1f(U.fixEv,RW.fixEv);gl.uniform1f(U.showRec,RW.showRec);
+}
+function draw(pm,sp,la,lt){
+  gl.viewport(0,0,canvas.width,canvas.height);
+  setCommon();gl.uniform1f(U.pmode,pm);gl.uniform1f(U.split,sp);
+  if(la)setLookU('l',la);if(lt)setLookU('t',lt);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+function curLook(){const id=sid();
+  if(id==='intro')return LOOK_INTRO;
+  if(id==='cg')return cgCur;
+  if(id==='mood')return MOODS[moodSel].p;
+  if(id==='match')return matchLook();
+  return LP({});}
+function render(){
+  const s=slides[cur],mode=s.dataset.mode,id=s.dataset.id;
+  if(mode==='none')return;
+  const hasSplit=s.hasAttribute('data-split'),sp0=hasSplit?+s.dataset.sp:0;
+  if(mode==='edit')draw(0,hold?1.01:0);
+  else if(mode==='look')draw(1,hasSplit?sp0:(hold?1.01:0),curLook());
+  else if(mode==='display')draw(2,sp0,DISP[dispSel].p);
+  else if(mode==='nodes')draw(3,sp0);
+  else if(mode==='raw')draw(4,sp0);
+  else if(mode==='game')draw(5,sp0,gameLook(),TARGETS[game.order[game.round]].p);
+  splitLine.style.display=tagL.style.display=tagR.style.display=hasSplit?'block':'none';
+  if(hasSplit){splitLine.style.left=`calc(${sp0*100}% - 1px)`;const [a,b]=s.dataset.tags.split('|');tagL.textContent=a;tagR.textContent=b;}
+  frame.dataset.tool=hasSplit?'split':id==='hsl'?'pick':id==='mask'?'move':'';
+  updateOutline();
+  if(id==='cg')updateGray();
+  scheduleScopes();
+}
+function fit(){
+  const st=frame.parentElement;if(!st)return;
+  let s;
+  if(isNarrow())s=Math.min((st.clientWidth-16)/imgW,(innerHeight*.36)/imgH);
+  else{const r=st.getBoundingClientRect();s=Math.min((r.width-32)/imgW,(r.height-32)/imgH);}
+  if(s>0){frame.style.width=imgW*s+'px';frame.style.height=imgH*s+'px';}
+}
+const isNarrow=()=>matchMedia('(max-width:960px)').matches;
+addEventListener('resize',()=>{fit();render();});
+function readPx(px,py,n=1){
+  const X=Math.round(px*canvas.width),Y=Math.round((1-py)*canvas.height);
+  const x0=Math.max(0,Math.min(canvas.width-n,X-(n>>1))),y0=Math.max(0,Math.min(canvas.height-n,Y-(n>>1)));
+  const b=new Uint8Array(n*n*4);gl.readPixels(x0,y0,n,n,gl.RGBA,gl.UNSIGNED_BYTE,b);
+  let r=0,g=0,bl=0;for(let i=0;i<n*n;i++){r+=b[i*4];g+=b[i*4+1];bl+=b[i*4+2];}
+  return[r/n/n,g/n/n,bl/n/n];
+}
+const relPos=e=>{const r=frame.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height];};
+
+// =================== Temel ayarlar ===================
+const sgn=v=>(v>0?'+':v<0?'−':'')+Math.abs(v);
+const fmt={ev:v=>(v>=0?'+':'−')+Math.abs(+v).toFixed(2).replace('.',',')+' stop',con:sgn,temp:v=>v==0?'nötr':sgn(v),tint:v=>v==0?'nötr':sgn(v),sat:sgn,vib:sgn};
+function setParam(k,v){
+  state[k]=+v;
+  document.querySelectorAll(`[data-k="${k}"]`).forEach(el=>{if(el.value!=v)el.value=v;});
+  document.querySelectorAll(`[data-out="${k}"]`).forEach(o=>o.textContent=fmt[k](+v));
+  render();
+}
+document.querySelectorAll('[data-k]').forEach(el=>{
+  el.addEventListener('input',()=>setParam(el.dataset.k,el.value));
+  el.addEventListener('dblclick',()=>setParam(el.dataset.k,0));
+});
+Object.keys(state).forEach(k=>document.querySelectorAll(`[data-out="${k}"]`).forEach(o=>o.textContent=fmt[k](0)));
+
+// =================== Renk tekerleri ===================
+const RED_ANGLE=103*Math.PI/180,TAU3=2*Math.PI/3;
+const W={lift:{x:0,y:0,v:0},gamma:{x:0,y:0,v:0},gain:{x:0,y:0,v:0}};
+let zoneSel=0;
+function wdir(w){const m=Math.min(1,Math.hypot(w.x,w.y));if(!m)return[0,0,0];const t=Math.atan2(w.y,w.x)-RED_ANGLE;return[0,1,2].map(i=>Math.cos(t-i*TAU3)*m);}
+function wheelVals(){return{
+  lift:wdir(W.lift).map(d=>W.lift.v*.3+d*.12),
+  gam:wdir(W.gamma).map(d=>Math.exp(W.gamma.v*.8+d*.35)),
+  gain:wdir(W.gain).map(d=>Math.max(0,1+W.gain.v*.8+d*.3))};}
+const DISC=224,disc=document.createElement('canvas');disc.width=disc.height=DISC;
+(()=>{const x=disc.getContext('2d'),id=x.createImageData(DISC,DISC),R=DISC/2-3;
+  for(let j=0;j<DISC;j++)for(let i=0;i<DISC;i++){
+    const dx=(i-DISC/2)/R,dy=-(j-DISC/2)/R,m=Math.hypot(dx,dy);if(m>1)continue;
+    const t=Math.atan2(dy,dx)-RED_ANGLE,o=(j*DISC+i)*4;
+    for(let k=0;k<3;k++)id.data[o+k]=255*(.30+.32*Math.cos(t-k*TAU3)*m);
+    id.data[o+3]=255;}
+  x.putImageData(id,0,0);})();
+const fx=(v,d=2)=>(v>=0?'+':'−')+Math.abs(v).toFixed(d);
+function drawWheels(){
+  const wv=wheelVals();
+  document.querySelectorAll('.wheel').forEach(el=>{
+    const k=el.dataset.w,c=el.querySelector('canvas'),w=W[k];
+    c.width=c.height=DISC;const x=c.getContext('2d'),R=DISC/2-3,C=DISC/2;
+    x.clearRect(0,0,DISC,DISC);x.drawImage(disc,0,0);
+    x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=2;x.beginPath();x.arc(C,C,R,0,7);x.stroke();
+    x.strokeStyle='rgba(0,0,0,.35)';x.beginPath();x.moveTo(C-R,C);x.lineTo(C+R,C);x.moveTo(C,C-R);x.lineTo(C,C+R);x.stroke();
+    const px=C+w.x*R,py=C-w.y*R;
+    x.strokeStyle='rgba(255,255,255,.6)';x.beginPath();x.moveTo(C,C);x.lineTo(px,py);x.stroke();
+    x.lineWidth=3;x.strokeStyle='#fff';x.fillStyle='rgba(0,0,0,.35)';x.beginPath();x.arc(px,py,9,0,7);x.fill();x.stroke();
+    el.querySelector('input').value=w.v;
+    const vals=k==='lift'?wv.lift.map(v=>fx(v)):(k==='gamma'?wv.gam:wv.gain).map(v=>v.toFixed(2));
+    el.querySelector('.wvals').innerHTML=`<b class="r">R ${vals[0]}</b> <b class="g">G ${vals[1]}</b> <b class="bl">B ${vals[2]}</b>`;
+  });
+}
+function wheelChanged(){drawWheels();render();}
+function resetWheels(){Object.values(W).forEach(w=>{w.x=w.y=w.v=0;});drawWheels();}
+document.querySelectorAll('.wheel').forEach(el=>{
+  const k=el.dataset.w,c=el.querySelector('canvas'),s=el.querySelector('input');let dn=false;
+  const set=e=>{const r=c.getBoundingClientRect();let x=((e.clientX-r.left)/r.width-.5)*2,y=-((e.clientY-r.top)/r.height-.5)*2;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m;}W[k].x=x;W[k].y=y;wheelChanged();};
+  c.addEventListener('pointerdown',e=>{dn=true;c.setPointerCapture(e.pointerId);set(e);});
+  c.addEventListener('pointermove',e=>{if(dn)set(e);});
+  c.addEventListener('pointerup',()=>dn=false);
+  c.addEventListener('dblclick',()=>{W[k].x=W[k].y=0;wheelChanged();});
+  s.addEventListener('input',()=>{W[k].v=+s.value;wheelChanged();});
+  s.addEventListener('dblclick',()=>{W[k].v=0;wheelChanged();});
+});
+function setW(k,deg,m,v){const a=deg*Math.PI/180;W[k].x=Math.cos(a)*m;W[k].y=Math.sin(a)*m;W[k].v=v;}
+const WPRESET={
+  teal:()=>{setW('lift',283,.65,-.04);setW('gamma',0,0,0);setW('gain',133,.5,.04);},
+  night:()=>{setW('lift',343,.45,-.12);setW('gamma',315,.35,-.2);setW('gain',300,.3,-.15);},
+  warm:()=>{setW('lift',133,.3,.15);setW('gamma',150,.3,.06);setW('gain',140,.35,0);}};
+document.querySelectorAll('[data-wp]').forEach(b=>b.addEventListener('click',()=>{WPRESET[b.dataset.wp]();wheelChanged();}));
+function setZone(z){zoneSel=z;document.querySelectorAll('#zoneSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.zone===z));}
+document.querySelectorAll('#zoneSeg button').forEach(b=>b.addEventListener('click',()=>{setZone(+b.dataset.zone);render();}));
+
+// =================== Eğriler ===================
+const ID=()=>[[0,0],[1,1]];
+const CV={m:ID(),r:ID(),g:ID(),b:ID()};let cch='m';
+const CCOL={m:'#e8eaf0',r:'#ff5a5a',g:'#5aef7a',b:'#6a9bff'};
+function interp(pts){ // monoton kübik (Fritsch–Carlson): eğri taşma yapmaz
+  const n=pts.length,xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),out=new Float32Array(256),d=[],m=new Array(n);
+  for(let i=0;i<n-1;i++)d.push((ys[i+1]-ys[i])/(xs[i+1]-xs[i]));
+  m[0]=d[0];m[n-1]=d[n-2];
+  for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:(d[i-1]+d[i])/2;
+  for(let i=0;i<n-1;i++){if(d[i]===0){m[i]=m[i+1]=0;continue;}const a=m[i]/d[i],b=m[i+1]/d[i],s=a*a+b*b;if(s>9){const t=3/Math.sqrt(s);m[i]=t*a*d[i];m[i+1]=t*b*d[i];}}
+  let k=0;
+  for(let i=0;i<256;i++){const x=i/255;let y;
+    if(x<=xs[0])y=ys[0];else if(x>=xs[n-1])y=ys[n-1];
+    else{while(x>xs[k+1])k++;const h=xs[k+1]-xs[k],t=(x-xs[k])/h,t2=t*t,t3=t2*t;
+      y=(2*t3-3*t2+1)*ys[k]+(t3-2*t2+t)*h*m[k]+(-2*t3+3*t2)*ys[k+1]+(t3-t2)*h*m[k+1];}
+    out[i]=Math.min(1,Math.max(0,y));}
+  return out;
+}
+function uploadCurve(){
+  const Mc=interp(CV.m),C=[interp(CV.r),interp(CV.g),interp(CV.b)],px=new Uint8Array(256*3);
+  for(let i=0;i<256;i++){const j=Mc[i]*255,j0=Math.floor(j),j1=Math.min(255,j0+1),f=j-j0;
+    for(let k=0;k<3;k++)px[i*3+k]=Math.round(255*(C[k][j0]*(1-f)+C[k][j1]*f));}
+  uploadData(1,curveTex,256,1,px);
+}
+const ce=document.getElementById('curveEd'),CS=600,CP=24;
+const cX=x=>CP+x*(CS-2*CP),cY=y=>CS-CP-y*(CS-2*CP);
+function drawCurve(){
+  if(!ce.offsetParent)return;
+  ce.width=ce.height=CS;const x=ce.getContext('2d');
+  x.fillStyle='#050608';x.fillRect(0,0,CS,CS);
+  x.strokeStyle='rgba(255,255,255,.08)';x.lineWidth=2;
+  for(let i=0;i<=4;i++){const p=CP+i*(CS-2*CP)/4;x.beginPath();x.moveTo(p,CP);x.lineTo(p,CS-CP);x.moveTo(CP,p);x.lineTo(CS-CP,p);x.stroke();}
+  x.setLineDash([8,8]);x.strokeStyle='rgba(255,255,255,.22)';x.beginPath();x.moveTo(cX(0),cY(0));x.lineTo(cX(1),cY(1));x.stroke();x.setLineDash([]);
+  ['m','r','g','b'].sort(a=>a===cch?1:-1).forEach(ch=>{
+    const on=ch===cch,v=interp(CV[ch]);
+    x.strokeStyle=CCOL[ch];x.globalAlpha=on?1:.28;x.lineWidth=on?4:2;
+    x.beginPath();for(let i=0;i<256;i++){const X=cX(i/255),Y=cY(v[i]);i?x.lineTo(X,Y):x.moveTo(X,Y);}x.stroke();
+    if(on){x.fillStyle='#0a0b0e';CV[ch].forEach(([a,b])=>{x.beginPath();x.arc(cX(a),cY(b),10,0,7);x.fill();x.stroke();});}
+    x.globalAlpha=1;});
+  x.fillStyle='rgba(255,255,255,.4)';x.font='20px system-ui';x.fillText('giriş →',CS-CP-70,CS-4);
+  x.save();x.translate(18,CP+80);x.rotate(-Math.PI/2);x.fillText('çıkış →',0,0);x.restore();
+}
+function curveChanged(){uploadCurve();drawCurve();render();}
+function resetCurves(){Object.keys(CV).forEach(k=>CV[k]=ID());uploadCurve();drawCurve();}
+const toC=e=>{const r=ce.getBoundingClientRect(),s=CS/r.width;return[((e.clientX-r.left)*s-CP)/(CS-2*CP),(CS-CP-(e.clientY-r.top)*s)/(CS-2*CP)];};
+const cl=v=>Math.min(1,Math.max(0,v));
+let dragI=-1;
+ce.addEventListener('pointerdown',e=>{
+  const [x,y]=toC(e),pts=CV[cch];let best=-1,bd=1e9;
+  pts.forEach((p,i)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=i;}});
+  if(bd<.045)dragI=best;
+  else{const i=pts.findIndex(p=>p[0]>x);if(i<=0)return;pts.splice(i,0,[cl(x),cl(y)]);dragI=i;}
+  ce.setPointerCapture(e.pointerId);curveChanged();});
+ce.addEventListener('pointermove',e=>{
+  let [x,y]=toC(e);const pts=CV[cch],last=pts.length-1;
+  if(dragI<0){if(x>=0&&x<=1){const v=interp(pts)[Math.round(cl(x)*255)];document.getElementById('curveRead').textContent=`Giriş ${Math.round(cl(x)*255)} → Çıkış ${Math.round(v*255)}`;}return;}
+  if(dragI>0&&dragI<last&&(y<-.1||y>1.1)){pts.splice(dragI,1);dragI=-1;curveChanged();return;}
+  y=cl(y);
+  x=(dragI===0||dragI===last)?pts[dragI][0]:Math.min(pts[dragI+1][0]-.01,Math.max(pts[dragI-1][0]+.01,x));
+  pts[dragI]=[x,y];curveChanged();
+  document.getElementById('curveRead').textContent=`Giriş ${Math.round(x*255)} → Çıkış ${Math.round(y*255)}`;});
+ce.addEventListener('pointerup',()=>dragI=-1);
+ce.addEventListener('dblclick',e=>{const [x,y]=toC(e),pts=CV[cch];const i=pts.findIndex((p,i)=>i>0&&i<pts.length-1&&Math.hypot(p[0]-x,p[1]-y)<.045);if(i>0){pts.splice(i,1);curveChanged();}});
+document.querySelectorAll('#chSeg button').forEach(b=>b.addEventListener('click',()=>{cch=b.dataset.ch;document.querySelectorAll('#chSeg button').forEach(o=>o.classList.toggle('on',o===b));drawCurve();}));
+const CPRESET={s:()=>{CV.m=[[0,0],[.25,.17],[.75,.83],[1,1]];},fade:()=>{CV.m=[[0,.12],[.3,.33],[.75,.77],[1,.94]];},split:()=>{CV.b=[[0,.12],[.5,.5],[1,.86]];},inv:()=>{CV.m=[[0,1],[1,0]];}};
+document.querySelectorAll('[data-cp]').forEach(b=>b.addEventListener('click',()=>{Object.keys(CV).forEach(k=>CV[k]=ID());CPRESET[b.dataset.cp]();curveChanged();}));
+
+// =================== HSL ve maske ===================
+const QD={on:0,h:0,s:0,l:0,hw:.06,sw:.6,lw:.6,soft:.08,dh:0,ds:0,dl:0,show:0,rgb:'',px:-1,py:-1};
+const Q=Object.assign({},QD);
+const MD={shape:0,x:.5,y:.5,rx:.32,ry:.4,soft:.5,inv:0,show:0,track:0,ie:0,is:0,oe:0,os:0};
+const M=Object.assign({},MD);
+const stopF=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',')+' stop';
+const QF={hw:v=>'±'+Math.round(v*360)+'°',sw:v=>'±%'+Math.round(v*100),lw:v=>'±%'+Math.round(v*100),soft:v=>'%'+Math.round(v/.3*100),dh:v=>sgn(v)+'°',ds:sgn,dl:sgn};
+const MF={rx:v=>'%'+Math.round(v*200),ry:v=>'%'+Math.round(v*200),soft:v=>'%'+Math.round(v*100),ie:stopF,oe:stopF,is:sgn,os:sgn};
+function rgb2hsv(r,g,b){const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;if(d){if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;h/=6;if(h<0)h+=1;}return[h,mx?d/mx:0,mx];}
+function updateOutline(){
+  const id=sid();
+  Object.assign(outline.style,{display:id==='mask'&&!hold?'block':'none',left:(M.x-M.rx)*100+'%',top:(M.y-M.ry)*100+'%',width:M.rx*200+'%',height:M.ry*200+'%',borderRadius:M.shape?'0':'50%'});
+  Object.assign(pickDot.style,{display:id==='hsl'&&Q.on&&Q.px>=0&&!hold?'block':'none',left:Q.px*100+'%',top:Q.py*100+'%'});
+}
+function syncSec(){
+  for(const k in QF){document.querySelectorAll(`[data-q="${k}"]`).forEach(e=>e.value=Q[k]);document.querySelectorAll(`[data-qo="${k}"]`).forEach(o=>o.textContent=QF[k](Q[k]));}
+  for(const k in MF){document.querySelectorAll(`[data-m="${k}"]`).forEach(e=>e.value=M[k]);document.querySelectorAll(`[data-mo="${k}"]`).forEach(o=>o.textContent=MF[k](M[k]));}
+  document.querySelectorAll('[data-qt]').forEach(e=>e.checked=!!Q[e.dataset.qt]);
+  document.querySelectorAll('[data-mt]').forEach(e=>e.checked=!!M[e.dataset.mt]);
+  document.querySelectorAll('#shapeSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.shape===M.shape));
+  const sw=document.getElementById('qSw'),info=document.getElementById('qInfo');
+  if(Q.on){sw.style.background=Q.rgb;info.textContent=`Ton ${Math.round(Q.h*360)}° · Doygunluk %${Math.round(Q.s*100)} · Parlaklık %${Math.round(Q.l*100)}`;}
+  else{sw.style.background='';info.textContent='Henüz renk seçilmedi';}
+}
+function secChanged(){syncSec();render();}
+document.querySelectorAll('[data-q]').forEach(el=>{const k=el.dataset.q;
+  el.addEventListener('input',()=>{Q[k]=+el.value;if(['dh','ds','dl'].includes(k))Q.show=0;else if(Q.on)Q.show=1;secChanged();});
+  el.addEventListener('dblclick',()=>{Q[k]=QD[k];secChanged();});});
+document.querySelectorAll('[data-m]').forEach(el=>{const k=el.dataset.m;
+  el.addEventListener('input',()=>{M[k]=+el.value;secChanged();});
+  el.addEventListener('dblclick',()=>{M[k]=MD[k];secChanged();});});
+document.querySelectorAll('[data-qt]').forEach(el=>el.addEventListener('change',()=>{Q[el.dataset.qt]=el.checked?1:0;secChanged();}));
+document.querySelectorAll('[data-mt]').forEach(el=>el.addEventListener('change',()=>{M[el.dataset.mt]=el.checked?1:0;secChanged();}));
+document.querySelectorAll('#shapeSeg button').forEach(b=>b.addEventListener('click',()=>{M.shape=+b.dataset.shape;secChanged();}));
+const QP={sky:{h:.6,s:.45,l:.42,hw:.07,sw:.45,lw:.45,rgb:'#4f6f9a'},sun:{h:.09,s:.4,l:.75,hw:.05,sw:.35,lw:.3,rgb:'#efc390'},green:{h:.33,s:.4,l:.2,hw:.09,sw:.45,lw:.25,rgb:'#2c4a2a'}};
+document.querySelectorAll('[data-qp]').forEach(b=>b.addEventListener('click',()=>{Object.assign(Q,QP[b.dataset.qp],{on:1,show:1,px:-1});secChanged();}));
+const MP={vig:{shape:0,x:.5,y:.5,rx:.45,ry:.55,soft:.9,oe:-1.2,os:-25},
+  sun:{shape:0,x:.68,y:.45,rx:.16,ry:.26,soft:.85,ie:.6,is:25,oe:-.3},
+  sky:{shape:1,x:.5,y:.04,rx:1.5,ry:.52,soft:.9,ie:-.9,is:15}};
+document.querySelectorAll('[data-mp]').forEach(b=>b.addEventListener('click',()=>{const tr=M.track;Object.assign(M,MD,MP[b.dataset.mp],{track:tr});secChanged();}));
+function pickAt(px,py){
+  picking=true;render();
+  const [r,g,b]=readPx(px,py,5).map(v=>v/255);
+  picking=false;
+  const [h,s]=rgb2hsv(r,g,b);
+  Object.assign(Q,{on:1,h,s,l:lumaOf(r,g,b),show:1,px,py,rgb:`rgb(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)})`});
+  secChanged();
+}
+
+// =================== Görüntü üzerinde fare ===================
+let fdrag=null;
+frame.addEventListener('pointerdown',e=>{
+  const s=slides[cur],[px,py]=relPos(e);
+  if(s.hasAttribute('data-split')){fdrag={kind:'split'};s.dataset.sp=Math.min(1,Math.max(0,px));render();}
+  else if(s.dataset.id==='hsl'){pickAt(px,py);return;}
+  else if(s.dataset.id==='mask'){fdrag={kind:'mask',px,py,x:M.x,y:M.y};}
+  else{if(s.dataset.id==='lut')lutHover(px,py);return;}
+  frame.setPointerCapture(e.pointerId);
+});
+frame.addEventListener('pointermove',e=>{
+  const [px,py]=relPos(e);
+  if(!fdrag){if(sid()==='lut')lutHover(px,py);return;}
+  if(fdrag.kind==='split'){slides[cur].dataset.sp=Math.min(1,Math.max(0,px));render();}
+  else{M.x=Math.min(1,Math.max(0,fdrag.x+px-fdrag.px));M.y=Math.min(1,Math.max(0,fdrag.y+py-fdrag.py));render();}
+});
+frame.addEventListener('pointerup',()=>fdrag=null);
+
+// =================== Correction ve grading ===================
+const CG=[LP({ev:-1.3,temp:-.6,tint:-.45,con:.8,sat:.85,fade:.04}),LP({}),LP({ev:.15,temp:.25,con:1.2,sat:.9,fade:.03,split:.35,sh:[.35,.55,.6],hi:[.68,.52,.38]})];
+const CGTXT=[
+  '<h3>Ham çekim</h3><p class="muted">Kamera ayarları yanlış kalmış: görüntü karanlık (az pozlanmış), soğuk ve yeşilimsi, kontrastı düşük. Önce bu teknik hataları gidermek gerekir.</p>',
+  '<h3>1 · Düzeltme (correction)</h3><p class="muted">Pozlama yükseltildi, beyaz dengesi ve renk tonu nötrlendi, kontrast normale getirildi. Amaç “güzel” değil, <b>doğru</b> görüntü: gri kutu artık gri. Bu adım teknik bir iştir ve scope\'larla ölçülür.</p>',
+  '<h3>2 · Grading</h3><p class="muted">Doğru görüntünün üzerine yaratıcı bir görünüm eklendi: biraz sıcaklık, daha yüksek kontrast, gölgelerde camgöbeği, parlaklarda turuncu. Artık amaç doğruluk değil, <b>duygu</b>. Gri kutunun hafifçe renklenmesi burada bilinçli bir tercihtir.</p>'];
+let cgCur=LP(CG[0]),cgStep=0,cgAnim=0;
+function lerpP(a,b,t){const o={};for(const k in a)o[k]=Array.isArray(a[k])?a[k].map((v,i)=>v+(b[k][i]-v)*t):a[k]+(b[k]-a[k])*t;return o;}
+function cgGo(i){
+  const from=cgCur,to=CG[i],t0=performance.now(),me=++cgAnim;cgStep=i;
+  document.querySelectorAll('#cgSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.cg===i));
+  document.getElementById('cgText').innerHTML=CGTXT[i];if(self.glossReady)linkTerms(document.getElementById('cgText'));
+  (function an(now){if(me!==cgAnim)return;const t=Math.min(1,Math.max(0,(now-t0)/700)),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;cgCur=lerpP(from,to,e);if(sid()==='cg')render();if(t<1)requestAnimationFrame(an);})(t0);
+}
+document.querySelectorAll('#cgSeg button').forEach(b=>b.addEventListener('click',()=>cgGo(+b.dataset.cg)));
+function updateGray(){
+  const card=document.getElementById('grayCard');
+  const builtin=srcKind==='photo'?!userImg:!userVid;
+  card.hidden=!builtin;if(!builtin)return;
+  const [r,g,b]=readPx(GRAY_UV[0],GRAY_UV[1],3).map(Math.round);
+  document.getElementById('graySw').style.background=`rgb(${r},${g},${b})`;
+  document.getElementById('grayVal').innerHTML=`<b class="r">R ${r}</b> <b class="g">G ${g}</b> <b class="bl">B ${b}</b>`;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b);
+  let v;
+  if(mx-mn<=6)v='Nötr: üç kanal neredeyse eşit ✓';
+  else{const ch=[['kırmızı',r],['yeşil',g],['mavi',b]].sort((p,q)=>q[1]-p[1]);
+    const pair=ch[0][1]-ch[1][1]<=3?[ch[0][0],ch[1][0]].sort().join('+'):null;
+    const NM={'kırmızı+yeşil':'sarı / sıcak','mavi+yeşil':'camgöbeği (mavi-yeşil)','kırmızı+mavi':'macenta'};
+    const dom=pair?NM[pair]:({kırmızı:'kırmızı / sıcak',yeşil:'yeşil',mavi:'mavi / soğuk'})[ch[0][0]];
+    v=`Renk kayması var: ${dom} yönünde (en yüksek ile en düşük kanal farkı ${mx-mn}).`;}
+  if((r+g+b)/3<100)v+=' Ayrıca gri olması gerekenden karanlık.';
+  document.getElementById('grayVerdict').textContent=v;
+}
+
+// =================== Renk ve duygu ===================
+const MOODS=[
+  {n:'Sıcak nostalji',p:LP({ev:.1,temp:.45,tint:.05,con:.95,sat:.85,fade:.08,split:.25,sh:[.45,.4,.35],hi:[.7,.55,.4]}),
+   feel:'Yakınlık, geçmiş, güven.',where:'Aile ve anı sahneleri, geçmişe dönüşler, yemek ve seyahat videoları.',how:'Sıcaklık artırıldı, siyahlar hafif kaldırıldı (soluk), doygunluk biraz düşürüldü.'},
+  {n:'Soğuk yalnızlık',p:LP({ev:-.15,temp:-.55,con:1.05,sat:.7,fade:.02,split:.25,sh:[.35,.45,.6],hi:[.5,.55,.62]}),
+   feel:'Mesafe, yalnızlık, kış, teknoloji.',where:'Gerilim, kış sahneleri, hastane ve laboratuvar görüntüleri.',how:'Sıcaklık düşürüldü, gölgeler maviye çekildi, doygunluk azaltıldı.'},
+  {n:'Teal & Orange',p:LP({ev:.05,temp:.1,con:1.2,sat:1.1,split:.45,sh:[.3,.55,.6],hi:[.72,.52,.35]}),
+   feel:'Enerji, macera. Ten rengi arka plandan ayrılır.',where:'Aksiyon filmleri, reklamlar, yaz ve seyahat videoları.',how:'Gölgeler camgöbeğine, parlaklar turuncuya; kontrast yüksek.'},
+  {n:'Yeşil tedirginlik',p:LP({ev:-.25,temp:-.1,tint:-.45,con:1.15,sat:.65,split:.2,sh:[.4,.55,.45],hi:[.55,.6,.45]}),
+   feel:'Rahatsızlık, hastalık, yapaylık.',where:'Gerilim, korku, bilim kurgu (dijital dünya sahneleri).',how:'Renk tonu yeşile kaydırıldı, kontrast artırıldı, doygunluk düşürüldü.'},
+  {n:'Bleach bypass',p:LP({con:1.4,sat:.35}),
+   feel:'Sertlik, gerçekçilik, şiddet.',where:'Savaş ve suç filmleri. Adı, film banyosunda gümüşü yıkamadan bırakma tekniğinden gelir.',how:'Doygunluk çok düşük, kontrast çok yüksek.'},
+  {n:'Siyah-beyaz noir',p:LP({ev:-.05,con:1.5,sat:0}),
+   feel:'Zamansızlık, gizem, dram.',where:'Kara film (noir), belgesel ve sanat fotoğrafı.',how:'Renk tamamen kaldırıldı, kontrast yükseltildi.'}];
+let moodSel=2;
+const thumbsEl=document.getElementById('thumbs');
+MOODS.forEach((m,i)=>{const b=document.createElement('button');b.className='thumb';b.innerHTML=`<canvas width="192" height="120"></canvas><span>${m.n}</span>`;b.onclick=()=>{moodSel=i;showMood();render();};thumbsEl.append(b);});
+function showMood(){
+  [...thumbsEl.children].forEach((b,i)=>b.classList.toggle('on',i===moodSel));
+  const m=MOODS[moodSel];
+  document.getElementById('moodText').innerHTML=`<h3>${m.n}</h3><p class="muted"><b>His:</b> ${m.feel}</p><p class="muted"><b>Nerede görülür:</b> ${m.where}</p><p class="muted"><b>Nasıl yapılır:</b> ${m.how}</p>`;if(self.glossReady)linkTerms(document.getElementById('moodText'));
+}
+function makeThumbs(){
+  MOODS.forEach((m,i)=>{draw(1,0,m.p);const c=thumbsEl.children[i].querySelector('canvas');c.getContext('2d').drawImage(canvas,0,0,c.width,c.height);});
+}
+
+// =================== RAW / Log ===================
+const RW={camEv:1.5,fixEv:0,showRec:0};
+const RF={camEv:v=>stopF(v),fixEv:v=>stopF(v)};
+function syncRaw(){for(const k in RF){document.querySelectorAll(`[data-r="${k}"]`).forEach(e=>e.value=RW[k]);document.querySelectorAll(`[data-ro="${k}"]`).forEach(o=>o.textContent=RF[k](RW[k]));}document.getElementById('showRec').checked=!!RW.showRec;}
+document.querySelectorAll('[data-r]').forEach(el=>el.addEventListener('input',()=>{RW[el.dataset.r]=+el.value;syncRaw();render();}));
+document.getElementById('showRec').addEventListener('change',e=>{RW.showRec=e.target.checked?1:0;render();});
+
+// =================== LUT ===================
+const TECH_N=33;
+const clamp01=v=>Math.min(1,Math.max(0,v));
+const lumJ=c=>.2126*c[0]+.7152*c[1]+.0722*c[2];
+const scv=(x,k)=>{x=clamp01(x);return x<.5?.5*Math.pow(2*x,k):1-.5*Math.pow(2*(1-x),k);};
+const satJ=(c,s)=>{const y=lumJ(c);return c.map(v=>y+(v-y)*s);};
+const splitJ=(c,sh,hi,a)=>{const y=lumJ(c);return c.map((v,i)=>v+a*((1-y)*(sh[i]-.5)+y*(hi[i]-.5)));};
+const fadeJ=(c,f)=>c.map(v=>f+v*(1-f));
+const LUTS={
+  warm:{n:'Sıcak film',f:c=>fadeJ(splitJ(satJ(c.map(v=>scv(v,1.2)),.85),[.42,.47,.5],[.72,.56,.38],.4),.05)},
+  teal:{n:'Teal & Orange',f:c=>splitJ(satJ(c.map(v=>scv(v,1.25)),1.1),[.3,.55,.62],[.76,.53,.32],.55)},
+  bleach:{n:'Bleach bypass',f:c=>satJ(c.map(v=>scv(v,1.55)),.4)},
+  mono:{n:'Siyah-beyaz',f:c=>{const y=scv(lumJ(c),1.35);return[y,y,y];}},
+  night:{n:'Gece efekti',f:c=>splitJ(satJ(c.map(v=>Math.pow(v,1.35)*.8),.55),[.38,.45,.66],[.45,.55,.68],.5)},
+  vintage:{n:'Eski film',f:c=>fadeJ(splitJ(satJ(c.map(v=>scv(v,1.15)),.7),[.45,.54,.46],[.72,.62,.44],.35),.1)}};
+function genLut(fn,N){const d=new Uint8Array(N*N*N*3);
+  for(let b=0;b<N;b++)for(let g=0;g<N;g++)for(let r=0;r<N;r++){
+    const o=fn([r/(N-1),g/(N-1),b/(N-1)]),i=(g*N*N+b*N+r)*3;
+    for(let k=0;k<3;k++)d[i+k]=Math.round(clamp01(o[k])*255);}
+  return d;}
+const techFn=c=>c.map(x=>{let l=Math.pow(2,x*11-7);if(l>.8)l=.8+.2*(1-Math.exp(-(l-.8)/.2));return Math.pow(l,1/2.2);});
+uploadData(3,techTex,TECH_N*TECH_N,TECH_N,genLut(techFn,TECH_N));
+const LS={log:0,tech:0,cr:'none',amt:1,N:33,user:null};
+const lutBtns=document.getElementById('lutBtns');
+[['none','Yok'],...Object.entries(LUTS).map(([k,v])=>[k,v.n]),['user','Kendi .cube dosyan…']].forEach(([k,n])=>{
+  const b=document.createElement('button');b.className='b sm';b.dataset.lut=k;b.textContent=n;
+  b.onclick=()=>{if(k==='user'){document.getElementById('cubeFile').click();return;}setCr(k);};lutBtns.append(b);});
+function setCr(k){
+  LS.cr=k;
+  if(k!=='none'&&k!=='user'){LS.N=33;uploadData(2,crTex,33*33,33,genLut(LUTS[k].f,33));}
+  syncLut();render();
+}
+function syncLut(){
+  document.querySelectorAll('#lutBtns button').forEach(b=>b.classList.toggle('primary',b.dataset.lut===LS.cr));
+  document.querySelector('[data-lut=log]').checked=!!LS.log;document.querySelector('[data-lut=tech]').checked=!!LS.tech;
+  document.getElementById('lutAmt').value=LS.amt;document.getElementById('lutAmtOut').textContent='%'+Math.round(LS.amt*100);
+  const name=LS.cr==='none'?'Yok':LS.cr==='user'?(LS.user||'Yüklenen LUT'):LUTS[LS.cr].n;
+  document.getElementById('lutInfo').textContent=LS.cr==='none'?'Yaratıcı LUT seçilmedi.':
+    `Seçili: ${name}. Bu tablo ${LS.N}×${LS.N}×${LS.N} = ${(LS.N**3).toLocaleString('tr-TR')} renk noktası içerir. Aradaki renkler komşu noktalardan hesaplanır (interpolasyon).`;
+  const n=(t,on,off)=>`<span class="n ${on?'on':''} ${off?'off':''}">${t}</span>`;
+  document.getElementById('lutChain').innerHTML=[n(LS.log?'Log kayıt':'Normal kayıt',LS.log),n('Pozlama, beyaz dengesi'),n('Teknik LUT',LS.tech,!LS.tech),n('Tekerler, eğriler'),n('Yaratıcı LUT: '+name,LS.cr!=='none',LS.cr==='none'),n('Ekran')].join('<span class="a">→</span>');
+}
+document.querySelectorAll('[data-lut=log],[data-lut=tech]').forEach(el=>el.addEventListener('change',()=>{LS[el.dataset.lut]=el.checked?1:0;syncLut();render();}));
+document.getElementById('lutAmt').addEventListener('input',e=>{LS.amt=+e.target.value;syncLut();render();});
+function parseCube(txt){
+  let N=0;const d=[];
+  for(const line of txt.split(/\r?\n/)){const t=line.trim();if(!t||t[0]==='#')continue;
+    if(/^LUT_3D_SIZE/i.test(t)){N=parseInt(t.split(/\s+/)[1]);continue;}
+    if(/^LUT_1D_SIZE/i.test(t))throw new Error('Bu bir 1D LUT. Yalnızca 3D .cube dosyaları destekleniyor.');
+    if(/^[A-Za-z_]/.test(t))continue;
+    const p=t.split(/\s+/).map(Number);if(p.length>=3&&!p.slice(0,3).some(isNaN))d.push(p[0],p[1],p[2]);}
+  if(!N||d.length!==N*N*N*3)throw new Error('Dosya okunamadı: LUT_3D_SIZE ya da veri sayısı hatalı.');
+  if(N*N>gl.getParameter(gl.MAX_TEXTURE_SIZE))throw new Error('LUT bu ekran kartı için çok büyük.');
+  return{N,data:Uint8Array.from(d,v=>Math.round(clamp01(v)*255))};
+}
+document.getElementById('cubeFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const {N,data}=parseCube(await f.text());LS.N=N;LS.user=f.name;uploadData(2,crTex,N*N,N,data);LS.cr='user';syncLut();render();}
+  catch(err){document.getElementById('lutInfo').textContent=err.message;}
+});
+let lutReadPending=null;
+function lutHover(px,py){
+  if(LS.cr==='none'){document.getElementById('lutIO').textContent='Bir yaratıcı LUT seç ve imleci görüntüde gezdir.';return;}
+  const first=!lutReadPending;lutReadPending=[px,py];if(!first)return;
+  requestAnimationFrame(()=>{const [x,y]=lutReadPending;lutReadPending=null;
+    forceCrOff=true;render();const a=readPx(x,y,3).map(Math.round);forceCrOff=false;render();const b=readPx(x,y,3).map(Math.round);
+    const sw=c=>`<span class="sw" style="background:rgb(${c})"></span>`;
+    document.getElementById('lutIO').innerHTML=`Giriş ${sw(a)} ${a.join(', ')} <span>→</span> Çıkış ${sw(b)} ${b.join(', ')}`;});
+}
+
+// =================== Düğümler ===================
+const NEX={1:{a:2,b:1,n:['Sıcak renk filtresi','Siyah-beyaz'],
+  t:'<h3>Ne oldu?</h3><p class="muted">Sol yarıda önce renk filtresi, sonra siyah-beyaz uygulanıyor: filtrenin rengi siyah-beyaz düğümünde kayboluyor, geriye yalnızca griler kalıyor. Sağ yarıda önce siyah-beyaz, sonra filtre: sonuç sepya tonlu bir görüntü. Aynı iki ayar, farklı sıra, farklı sonuç. Buradaki fark mantıksaldır, en hassas programda bile değişmez.</p>'},
+ 2:{a:3,b:4,n:['Pozlama +4 stop','Pozlama −4 stop'],
+  t:'<h3>Ne oldu?</h3><p class="muted">Kâğıt üzerinde +4 ve −4 birbirini götürür, sonuç orijinal olmalı. Ama ara adımda görüntü 8-bit bir “kutuya” sığmak zorunda. Sol yarıda önce +4 stop: parlak alanlar (güneş, ufuk) kutunun tavanına çarpıp kırpılıyor, −4 ile geri gelmiyor, düz lekeler kalıyor. Sağ yarıda önce −4 stop: görüntü o kadar kararıyor ki çok az ton kalıyor. Geri açınca gökyüzünde basamaklar (bantlanma) ve ezilmiş gölgeler görünüyor.</p><p class="try">Dene: “8-bit” kutusunun işaretini kaldır. Modern programlar düğümler arasında 32-bit kayan nokta (float) çalışır, iki sıra da orijinale döner.</p>'}};
+let nodeEx=1;
+function syncNodes(){
+  const ex=NEX[nodeEx],n=t=>`<span class="n">${t}</span>`,a='<span class="a">→</span>';
+  document.getElementById('chainL').innerHTML='<b style="font-size:12px;min-width:58px">Sol yarı</b>'+[n('Giriş'),n('1 · '+ex.n[0]),n('2 · '+ex.n[1]),n('Çıkış')].join(a);
+  document.getElementById('chainR').innerHTML='<b style="font-size:12px;min-width:58px">Sağ yarı</b>'+[n('Giriş'),n('2 · '+ex.n[1]),n('1 · '+ex.n[0]),n('Çıkış')].join(a);
+  document.getElementById('nodeText').innerHTML=ex.t;if(self.glossReady)linkTerms(document.getElementById('nodeText'));
+  document.getElementById('quantRow').style.display=nodeEx===2?'flex':'none';
+  document.querySelectorAll('#nexSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.nex===nodeEx));
+}
+document.querySelectorAll('#nexSeg button').forEach(b=>b.addEventListener('click',()=>{nodeEx=+b.dataset.nex;syncNodes();render();}));
+document.getElementById('nQuant').addEventListener('change',render);
+
+// =================== Çekim eşleştirme ===================
+const DEFECTS=[{ev:-.6,temp:-.45,tint:-.3},{ev:.5,temp:.4,tint:.15},{ev:-.35,temp:.55,tint:-.2},{ev:.4,temp:-.3,tint:.3}];
+let defI=0;const F={ev:0,temp:0,tint:0};
+const FF={ev:stopF,temp:sgn,tint:sgn};
+const mres=()=>({ev:DEFECTS[defI].ev+F.ev,temp:DEFECTS[defI].temp+F.temp/100,tint:DEFECTS[defI].tint+F.tint/100});
+function matchLook(){return LP(mres());}
+function syncMatch(){
+  for(const k in FF){document.querySelectorAll(`[data-f="${k}"]`).forEach(e=>e.value=F[k]);document.querySelectorAll(`[data-fo="${k}"]`).forEach(o=>o.textContent=FF[k](F[k]));}
+  const r=mres(),err=Math.abs(r.ev)/.6+Math.abs(r.temp)/.5+Math.abs(r.tint)/.5,pct=Math.round(100*(1-Math.min(1,err/3)));
+  const ok=Math.abs(r.ev)<.1&&Math.abs(r.temp)<.08&&Math.abs(r.tint)<.08;
+  document.getElementById('matchScore').textContent=ok?'Eşleşti ✓':'Eşleşme: %'+pct;
+  const h=[];
+  if(Math.abs(r.ev)>=.1)h.push(r.ev<0?'B daha karanlık':'B daha aydınlık');
+  if(Math.abs(r.temp)>=.08)h.push(r.temp<0?'B daha soğuk (mavi)':'B daha sıcak (turuncu)');
+  if(Math.abs(r.tint)>=.08)h.push(r.tint<0?'B yeşile kaymış':'B macentaya kaymış');
+  document.getElementById('matchHint').textContent=ok?'İki çekim artık kurguda yan yana gelebilir.':h.join(' · ');
+}
+document.querySelectorAll('[data-f]').forEach(el=>{if(!el.closest('#mapFilter,#tblFilter')){el.addEventListener('input',()=>{F[el.dataset.f]=+el.value;syncMatch();render();});el.addEventListener('dblclick',()=>{F[el.dataset.f]=0;syncMatch();render();});}});
+document.getElementById('newShot').onclick=()=>{defI=(defI+1)%DEFECTS.length;F.ev=F.temp=F.tint=0;syncMatch();render();};
+
+// =================== Çıkış / ekran simülasyonu ===================
+const DISP=[
+  {n:'Kalibre monitör',d:'Referans ekran: doğru beyaz, doğru parlaklık. İki yarı aynı görünür.',p:LP({})},
+  {n:'Telefon',d:'Çoğu telefon ekranı varsayılan olarak daha doygun, daha parlak ve biraz daha mavi gösterir.',p:LP({ev:.12,temp:-.15,con:1.08,sat:1.25})},
+  {n:'TV (mağaza modu)',d:'“Canlı” mod: aşırı doygunluk ve kontrast. Ten rengi turuncuya kaçar.',p:LP({ev:.1,temp:-.25,con:1.25,sat:1.4})},
+  {n:'Güneşte dizüstü',d:'Ortam ışığı ekranı yıkar: siyahlar griye döner, kontrast ve renk kaybolur. Karanlık sahneler okunmaz olur.',p:LP({ev:.3,con:.7,sat:.85,fade:.15})},
+  {n:'Ucuz projeksiyon',d:'Düşük kontrast, kaymış beyaz dengesi, soluk renkler.',p:LP({ev:-.2,temp:.1,tint:.1,con:.85,sat:.8,fade:.08})}];
+let dispSel=1;
+const dispBtns=document.getElementById('dispBtns');
+DISP.forEach((d,i)=>{const b=document.createElement('button');b.className='b sm';b.textContent=d.n;b.onclick=()=>{dispSel=i;syncDisp();render();};dispBtns.append(b);});
+function syncDisp(){[...dispBtns.children].forEach((b,i)=>b.classList.toggle('primary',i===dispSel));document.getElementById('dispText').textContent=DISP[dispSel].d;if(self.glossReady)linkTerms(document.getElementById('dispText'));}
+
+// =================== Mini oyun ===================
+const TARGETS=[
+  {n:'Altın saat',p:LP({ev:.3,temp:.45,tint:.1,con:1.15,sat:1.15})},
+  {n:'Soğuk sabah',p:LP({ev:-.2,temp:-.5,tint:-.05,con:.9,sat:.8})},
+  {n:'Sert dram',p:LP({ev:-.1,temp:.1,con:1.45,sat:.45})},
+  {n:'Pembe akşam',p:LP({ev:.1,temp:.15,tint:.45,sat:1.2})},
+  {n:'Soluk yaz',p:LP({ev:.35,temp:.2,con:.8,sat:.9})}];
+const GS={ev:0,con:0,temp:0,tint:0,sat:0};
+const GF={ev:stopF,con:sgn,temp:sgn,tint:sgn,sat:sgn};
+const game={order:[0,1,2],round:0,checked:false,total:0};
+const gameLook=()=>LP({ev:GS.ev,con:1+GS.con/100,temp:GS.temp/100,tint:GS.tint/100,sat:1+GS.sat/100});
+function syncGame(){
+  for(const k in GF){document.querySelectorAll(`[data-g="${k}"]`).forEach(e=>e.value=GS[k]);document.querySelectorAll(`[data-go="${k}"]`).forEach(o=>o.textContent=GF[k](GS[k]));}
+  document.getElementById('gameRound').textContent=`Tur ${Math.min(game.round+1,3)} / 3`;
+  document.getElementById('gameName').textContent='Hedef: “'+TARGETS[game.order[game.round]].n+'”';
+}
+function newGame(){
+  const idx=[...TARGETS.keys()];for(let i=idx.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[idx[i],idx[j]]=[idx[j],idx[i]];}
+  Object.assign(game,{order:idx.slice(0,3),round:0,checked:false,total:0});
+  Object.keys(GS).forEach(k=>GS[k]=0);
+  document.getElementById('gResult').hidden=true;document.getElementById('gNext').hidden=true;document.getElementById('gCheck').hidden=false;
+  syncGame();
+}
+document.querySelectorAll('[data-g]').forEach(el=>{el.addEventListener('input',()=>{GS[el.dataset.g]=+el.value;syncGame();render();});el.addEventListener('dblclick',()=>{GS[el.dataset.g]=0;syncGame();render();});});
+document.getElementById('gCheck').onclick=()=>{
+  const t=TARGETS[game.order[game.round]].p,u=gameLook();
+  const P=[['ev','Pozlama',.5,d=>d>0?'fazla aydınlık':'fazla karanlık',v=>stopF(v)],
+           ['con','Kontrast',.4,d=>d>0?'fazla':'az',v=>sgn(Math.round((v-1)*100))],
+           ['temp','Sıcaklık',.5,d=>d>0?'fazla sıcak':'fazla soğuk',v=>sgn(Math.round(v*100))],
+           ['tint','Renk tonu',.5,d=>d>0?'fazla macenta':'fazla yeşil',v=>sgn(Math.round(v*100))],
+           ['sat','Doygunluk',.5,d=>d>0?'renkler fazla canlı':'renkler fazla soluk',v=>sgn(Math.round((v-1)*100))]];
+  let err=0;const rows=[];
+  P.forEach(([k,n,tol,dir,f])=>{const d=u[k]-t[k];err+=Math.min(1,Math.abs(d)/tol);
+    rows.push(`<li><b>${n}:</b> hedef ${f(t[k])}${Math.abs(d)>tol*.2?` · senin denemen ${dir(d)}`:' ✓'}</li>`);});
+  const score=Math.round(100*(1-err/P.length));game.total+=score;
+  const last=game.round===2;
+  document.getElementById('gResult').hidden=false;
+  document.getElementById('gResult').innerHTML=`<div class="score">${score} / 100</div><ul class="try-list">${rows.join('')}</ul>`+(last?`<p style="margin-top:8px"><b>Toplam: ${game.total} / 300</b></p>`:'');
+  document.getElementById('gCheck').hidden=true;document.getElementById('gNext').hidden=last;
+};
+document.getElementById('gNext').onclick=()=>{game.round++;Object.keys(GS).forEach(k=>GS[k]=0);document.getElementById('gResult').hidden=true;document.getElementById('gNext').hidden=true;document.getElementById('gCheck').hidden=false;syncGame();render();};
+document.getElementById('gNew').onclick=()=>{newGame();render();};
+
+// =================== Uygulamalar ===================
+const APPS=[
+ {n:'DaVinci Resolve',cat:'video',pf:'Windows · Mac · Linux',price:'Ücretsiz',x:.82,y:.04,plus:['Sektör standardı renk araçları; ücretsiz sürüm çok güçlü','Düğüm (node) sistemi, scope\'lar, takip (tracking)','Kurgu, ses ve efekt aynı programda'],minus:['Öğrenmesi zor, arayüz kalabalık','Güçlü ekran kartı ister'],who:'Renk işini ciddi öğrenmek isteyen herkes'},
+ {n:'DaVinci Resolve Studio',cat:'video',pf:'Windows · Mac · Linux',price:'Tek seferlik ~295 $',x:.93,y:.36,plus:['Ücretsiz sürümdeki her şey + HDR, gürültü azaltma, yapay zekâ araçları','Abonelik yok, güncellemeler ücretsiz'],minus:['Ücretsiz sürüm çoğu kişiye zaten yetiyor','Güçlü donanım ister'],who:'Profesyonel ve yarı profesyonel video'},
+ {n:'Premiere Pro (Lumetri)',cat:'video',pf:'Windows · Mac',price:'Aylık abonelik (Adobe Creative Cloud)',x:.5,y:.74,plus:['Kurgudan çıkmadan renk işi','Lumetri paneli sade: temel ayarlar, eğriler, tekerler, HSL, LUT','After Effects ve Photoshop ile uyumlu'],minus:['Düğüm yok, ileri ikincil düzeltme ve takip zayıf','Sürekli abonelik ücreti'],who:'Kurgucular, ajanslar, sosyal medya ekipleri'},
+ {n:'Final Cut Pro',cat:'video',pf:'Mac · iPad',price:'Tek seferlik 299,99 $ ya da Apple Creator Studio (ayda 12,99 $, 6 uygulama)',x:.42,y:.4,plus:['Mac\'te çok hızlı ve akıcı','Öğrenmesi kolay; renk tekerleri ve eğriler yeterli'],minus:['Yalnızca Apple cihazlarda','Profesyonel bitirme (finishing) için sığ'],who:'Mac kullanan içerik üreticileri'},
+ {n:'Baselight',cat:'video',pf:'Özel sistemler; diğer programlar için eklenti sürümü',price:'Teklif usulü, stüdyo ölçeğinde',x:.97,y:.95,plus:['Sinema ve yayın düzeyi','Katman tabanlı, güçlü renk yönetimi'],minus:['Çok pahalı','Bireysel kullanıcıya yönelik değil'],who:'Film stüdyoları, büyük post-prodüksiyon şirketleri'},
+ {n:'Lightroom',cat:'foto',pf:'Windows · Mac · iOS · Android · Web',price:'Abonelik; 1 TB plan ayda ~14,99 $ (yıllık)',x:.38,y:.47,plus:['Fotoğraf arşivi ve toplu düzenleme','Yapay zekâ maskeleri (gökyüzü, konu)','Telefon ve bilgisayar arasında eşitleme'],minus:['Abonelik','Videoda kullanılmaz'],who:'Çok sayıda fotoğrafla çalışan fotoğrafçılar'},
+ {n:'Capture One',cat:'foto',pf:'Windows · Mac · iPad',price:'Ayda ~18 $ (yıllık) ya da tek seferlik ~349 $',x:.72,y:.64,plus:['Renk araçları çok hassas','Stüdyoda kabloyla bağlı çekim (tethering) güçlü'],minus:['Pahalı','Öğrenmesi Lightroom\'dan zor'],who:'Stüdyo ve moda fotoğrafçıları'},
+ {n:'Photoshop (Camera Raw)',cat:'foto',pf:'Windows · Mac · iPad',price:'Abonelik (Adobe Creative Cloud)',x:.64,y:.53,plus:['Piksel düzeyinde kontrol, katmanlar','Camera Raw, Lightroom ile aynı motoru kullanır; LUT desteği var'],minus:['Toplu düzenleme için hantal','Abonelik'],who:'Tek kareyi en ince ayrıntısına kadar işlemek isteyenler'},
+ {n:'darktable',cat:'foto',pf:'Windows · Mac · Linux',price:'Ücretsiz, açık kaynak',x:.66,y:.12,plus:['Ücretsiz ve güçlü; sahne tabanlı (scene-referred) iş akışı','Profesyonel renk araçları'],minus:['Arayüz karmaşık','Öğrenmesi zor'],who:'Ücretsiz profesyonel araç arayan fotoğrafçılar'},
+ {n:'CapCut',cat:'mobil',pf:'iOS · Android · Windows · Mac · Web',price:'Ücretsiz (Pro aboneliği var)',x:.08,y:.12,plus:['Çok kolay, hazır filtreler','Telefonda hızlı paylaşım'],minus:['Scope yok, hassas kontrol yok','Renk yönetimi yok'],who:'Sosyal medya için hızlı videolar'},
+ {n:'LumaFusion',cat:'mobil',pf:'iPad · iPhone · Android',price:'Tek seferlik ~29,99 $ (isteğe bağlı abonelik)',x:.3,y:.2,plus:['Mobilde en kapsamlı kurgu programlarından','Renk ayarları ve LUT desteği'],minus:['Scope desteği sınırlı','Küçük ekranda hassas iş zor'],who:'Tablet ve telefonda video üretenler'},
+ {n:'Snapseed',cat:'mobil',pf:'iOS · Android',price:'Ücretsiz',x:.13,y:.03,plus:['Ücretsiz ve kolay; eğriler ve bölgesel (seçici) ayar var'],minus:['Scope yok','Toplu iş yok'],who:'Telefonda hızlı fotoğraf düzenleme'}];
+const CATCOL={video:'var(--accent)',foto:'var(--cool)',mobil:'var(--green)'};
+const CATN={video:'Video',foto:'Fotoğraf',mobil:'Mobil'};
+const mapin=document.getElementById('mapin');
+APPS.forEach((a,i)=>{const b=document.createElement('button');b.className='adot';b.dataset.cat=a.cat;b.style.left=a.x*100+'%';b.style.bottom=a.y*100+'%';b.style.color=CATCOL[a.cat];
+  if(a.x>.85)b.style.flexDirection='row-reverse';
+  b.innerHTML=`<i style="background:${CATCOL[a.cat]}"></i><span>${a.n}</span>`;b.onclick=()=>showApp(i);mapin.append(b);});
+function showApp(i){
+  const a=APPS[i];[...mapin.children].forEach((b,j)=>b.classList.toggle('on',j===i));
+  document.getElementById('appCard').innerHTML=`<h3>${a.n}</h3><p class="muted"><b>${CATN[a.cat]}</b> · ${a.pf}</p><p class="muted"><b>Fiyat:</b> ${a.price}</p>
+  <p style="margin-top:8px"><b style="color:var(--green)">Artı</b></p><ul class="pl">${a.plus.map(x=>`<li>${x}</li>`).join('')}</ul>
+  <p style="margin-top:6px"><b style="color:var(--warn)">Eksi</b></p><ul class="pl">${a.minus.map(x=>`<li>${x}</li>`).join('')}</ul>
+  <p class="muted" style="margin-top:6px"><b>Kimin için:</b> ${a.who}</p>`;if(self.glossReady)linkTerms(document.getElementById('appCard'));
+}
+document.querySelectorAll('#mapFilter button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#mapFilter button').forEach(o=>o.classList.toggle('on',o===b));
+  [...mapin.children].forEach(d=>d.classList.toggle('hide',b.dataset.f!=='all'&&d.dataset.cat!==b.dataset.f));}));
+function renderTable(f){
+  const rows=APPS.filter(a=>f==='all'||a.cat===f);
+  const t=document.getElementById('appTable');
+  t.innerHTML='<tr><th>Uygulama</th><th>Platform</th><th>Fiyat</th><th>Artı</th><th>Eksi</th><th>Kimin için</th></tr>'+
+    rows.map(a=>`<tr><td><b>${a.n}</b></td><td>${a.pf}</td><td>${a.price}</td><td><ul>${a.plus.map(x=>`<li>${x}</li>`).join('')}</ul></td><td><ul>${a.minus.map(x=>`<li>${x}</li>`).join('')}</ul></td><td>${a.who}</td></tr>`).join('');
+  if(self.glossReady){labelTables();linkTerms(t);}
+}
+document.querySelectorAll('#tblFilter button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('#tblFilter button').forEach(o=>o.classList.toggle('on',o===b));renderTable(b.dataset.f);}));
+renderTable('video');
+
+// =================== İş akışı ===================
+const FLOW=[
+ ['1 · Çekim','RAW çek','Log ya da RAW çek, 10-bit','raw'],
+ ['2 · Renk yönetimi','Kamera profili seçilir','Kameranın renk uzayı tanımlanır (ACES, LUT)','lut'],
+ ['3 · Düzeltme','Pozlama, beyaz dengesi','Pozlama, beyaz dengesi, kontrast','basic'],
+ ['4 · Tutarlılık','Ayarı seriye kopyala (senkronize et)','Çekimleri birbirine eşleştir','match'],
+ ['5 · Grading','Profil, renk derecelendirme paneli','Tekerler, eğriler, yaratıcı LUT','wheels'],
+ ['6 · İkincil','Maske, HSL, fırça','Qualifier, power window, takip','hsl'],
+ ['7 · Çıkış','sRGB JPEG, baskı için TIFF','Rec.709, HDR, sinema (DCP)','display'],
+ ['8 · Kontrol','Telefonda ve başka ekranda bak','Kalibre monitör, scope, farklı cihazlar','scopes']];
+document.getElementById('flow').innerHTML=FLOW.map(([t,f,v,g])=>`<button class="step" data-goto="${g}"><h3>${t}</h3><div class="ln"><b>Fotoğraf:</b> ${f}</div><div class="ln"><b class="v">Video:</b> ${v}</div><span class="go">İlgili slayta git →</span></button>`).join('');
+document.querySelectorAll('[data-goto]').forEach(b=>b.onclick=()=>goId(b.dataset.goto));
+
+// =================== Kaynak: fotoğraf ve video ===================
+const builtinImg=document.createElement('canvas');builtinImg.width=1600;builtinImg.height=1000;drawScene(builtinImg.getContext('2d'),1600,1000,null);
+let userImg=null,userVid=null,vt=0,lastNow=0;
+const vidCanvas=document.createElement('canvas');const vctx=vidCanvas.getContext('2d');
+function scaleCanvas(src,w,h){const s=Math.min(1,1800/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.round(w*s);c.height=Math.round(h*s);c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c;}
+function useSource(kind){
+  srcKind=kind;
+  document.body.classList.toggle('video',kind==='video');
+  document.body.classList.toggle('proc',kind==='video'&&!userVid);
+  document.querySelectorAll('#srcSeg button').forEach(b=>b.classList.toggle('on',b.dataset.src===kind));
+  document.getElementById('playBtn').hidden=kind!=='video';
+  document.getElementById('sampleBtn').hidden=!(kind==='photo'?userImg:userVid);
+  if(kind==='photo'){const c=userImg||builtinImg;setDims(c.width,c.height);uploadFrame(c);if(userVid)userVid.pause();}
+  else{
+    const VW=isNarrow()?960:1280;
+    if(userVid){const w=userVid.videoWidth,h=userVid.videoHeight,s=Math.min(1,VW/Math.max(w,h));vidCanvas.width=Math.round(w*s);vidCanvas.height=Math.round(h*s);if(playing)userVid.play();}
+    else{vidCanvas.width=VW;vidCanvas.height=VW*.625;}
+    setDims(vidCanvas.width,vidCanvas.height);videoFrame();
+  }
+  if(kind!=='video'||userVid)M.track=0;
+  syncSec();
+  if(sid()==='mood')makeThumbs();
+  render();
+}
+function videoFrame(){
+  if(userVid){if(userVid.readyState>=2)vctx.drawImage(userVid,0,0,vidCanvas.width,vidCanvas.height);}
+  else drawScene(vctx,vidCanvas.width,vidCanvas.height,vt);
+  uploadFrame(vidCanvas);
+  if(M.track&&!userVid){const p=sunPos(vt);M.x=p.x;M.y=p.y;}
+}
+function tick(now){
+  const dt=Math.min(.1,Math.max(0,(now-lastNow)/1000));lastNow=now;
+  if(srcKind==='video'&&playing&&slides[cur].dataset.mode!=='none'){vt+=dt;frameN++;videoFrame();render();}
+  requestAnimationFrame(tick);
+}
+document.querySelectorAll('#srcSeg button').forEach(b=>b.addEventListener('click',()=>useSource(b.dataset.src)));
+document.getElementById('playBtn').onclick=e=>{playing=!playing;e.target.textContent=playing?'⏸ Durdur':'▶ Oynat';if(userVid){if(playing)userVid.play();else userVid.pause();}render();};
+document.getElementById('sampleBtn').onclick=()=>{if(srcKind==='photo')userImg=null;else{userVid.pause();URL.revokeObjectURL(userVid.src);userVid=null;}useSource(srcKind);};
+const file=document.getElementById('file');
+file.addEventListener('change',()=>{const f=file.files[0];file.value='';if(!f)return;
+  const url=URL.createObjectURL(f);
+  if(f.type.startsWith('video/')){
+    if(userVid){userVid.pause();URL.revokeObjectURL(userVid.src);}
+    const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.src=url;
+    v.addEventListener('loadeddata',()=>{userVid=v;useSource('video');},{once:true});
+  }else{
+    const im=new Image();im.onload=()=>{userImg=scaleCanvas(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(url);useSource('photo');};im.src=url;
+  }});
+
+// =================== Ortak butonlar ===================
+document.addEventListener('click',e=>{const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act;
+  if(a==='upload')file.click();
+  if(a==='reset'){const r=t.dataset.reset||'all',all=r==='all';
+    if(all||r==='basic')Object.keys(state).forEach(k=>setParam(k,0));
+    if(all||r==='wheels')resetWheels();
+    if(all||r==='curves')resetCurves();
+    if(all||r==='hsl')Object.assign(Q,QD);
+    if(all||r==='mask')Object.assign(M,MD);
+    if(all||r==='lut'){Object.assign(LS,{log:0,tech:0,cr:'none',amt:1});syncLut();}
+    syncSec();render();}
+  if(a==='scopes'){const host=slides[cur].querySelector('.scopes-host');if(!host)return;host.hidden=!host.hidden;placeScopes();fit();render();}
+});
+document.querySelectorAll('[data-act=hold]').forEach(b=>{
+  const on=()=>{hold=true;render();},off=()=>{if(hold){hold=false;render();}};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+});
+
+// =================== Slayt gezinme ===================
+const dots=document.getElementById('dots');
+slides.forEach((s,i)=>{const d=document.createElement('button');d.className='dot';d.title=(i+1)+' · '+s.dataset.title;d.onclick=()=>go(i);dots.append(d);});
+function placeScopes(){
+  const host=slides[cur].querySelector('.scopes-host');
+  if(host&&!host.hidden)host.append(scopesEl);else scopesEl.remove();
+  slides[cur].querySelectorAll('[data-act=scopes]').forEach(b=>b.textContent=host&&!host.hidden?"Scope'ları gizle":"Scope'ları göster");
+}
+function go(i){
+  if(i<0||i>=slides.length)return;
+  cur=i;hold=false;fdrag=null;
+  slides.forEach((s,j)=>s.classList.toggle('active',j===cur));
+  [...dots.children].forEach((d,j)=>d.classList.toggle('on',j===cur));
+  document.getElementById('count').textContent=`☰ ${cur+1} / ${slides.length} · ${slides[cur].dataset.title}`;
+  slides[cur].scrollTop=0;
+  placeScopes();setZone(0);syncSec();
+  const st=slides[cur].querySelector('.stage');
+  if(st){st.append(frame);fit();}else frame.remove();
+  if(sid()==='mood')makeThumbs();
+  render();drawWheels();drawCurve();
+  history.replaceState(null,'','#'+(cur+1));
+}
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='ArrowRight'||e.key==='PageDown')go(cur+1);
+  if(e.key==='ArrowLeft'||e.key==='PageUp')go(cur-1);
+});
+addEventListener('hashchange',()=>{const n=parseInt(location.hash.slice(1));if(n&&n-1!==cur)go(n-1);});
+
+// =================== Sözlük ===================
+const GL=[
+ ['Color grading',['Color grading','grading','Grading'],'Görüntünün renk ve ışığını bilerek değiştirip ona bir duygu ve görünüm kazandırma işi. Düzeltmeden sonra gelen yaratıcı adımdır.'],
+ ['Correction (düzeltme)',['correction'],'Teknik düzeltme: pozlama ve beyaz dengesi gibi hataları gidererek görüntüyü doğru ve nötr hâle getirmek.'],
+ ['Colorist',['Colorist','colorist'],'Renk düzeltme ve grading işini yapan uzman.'],
+ ['Look',['look'],'Görüntüye verilen genel renk ve ışık karakteri, kısaca “görünüm”.'],
+ ['Stop',['stop'],'Işık miktarı birimi. +1 stop ışığı iki katına çıkarır, −1 stop yarıya indirir. Fotoğrafçılıktan gelir.'],
+ ['Pozlama',['Pozlama','pozlama'],'Görüntüye kaydedilen ışık miktarı. Düzenlemede görüntünün genel parlaklığıdır.'],
+ ['Kontrast',['Kontrast','kontrast'],'Açık ve koyu tonlar arasındaki fark. Yüksek kontrast sert, düşük kontrast yumuşak ve soluk görünür.'],
+ ['Beyaz dengesi',['beyaz dengesi','Beyaz dengesi'],'Işık kaynağının rengini (ampul turuncu, gölge mavi) dengeleyip beyazı beyaz göstermek. Sıcaklık ve renk tonu ayarlarıyla yapılır.'],
+ ['Sıcaklık (Temperature)',['Sıcaklık','sıcaklık'],'Beyaz dengesinin mavi ↔ turuncu ekseni. Gerçek ışıkta Kelvin (K) ile ölçülür.'],
+ ['Renk tonu (Tint)',['Tint','tint','Renk tonu','renk tonu'],'Beyaz dengesinin yeşil ↔ macenta ekseni. Floresan lambanın yeşil kaymasını düzeltmekte kullanılır.'],
+ ['Doygunluk (Saturation)',['Doygunluk','doygunluk'],'Rengin canlılığı, saflığı. Sıfır doygunluk griye, yani siyah-beyaza karşılık gelir.'],
+ ['Canlılık (Vibrance)',['Canlılık','canlılık','Vibrance'],'Az doygun renkleri çok, zaten doygun renkleri az artıran “akıllı” doygunluk. Ten rengini abartmaz.'],
+ ['Kanal',['kanal'],'Bir pikselin kırmızı (R), yeşil (G) ve mavi (B) bileşenlerinin her biri. Ekrandaki her renk bu üçünün karışımıdır.'],
+ ['Renk kayması (cast)',['renk kayması','Renk kayması','cast'],'Görüntünün tamamına yayılmış istenmeyen bir renk tonu, örneğin her şeyin mavimsi görünmesi.'],
+ ['Gri kart',['gri kart','Gri kart'],'Rengi tamamen nötr olan referans kart. Görüntüde gri kart gerçekten gri görünüyorsa beyaz dengesi doğrudur.'],
+ ['Kırpılma (patlama, ezilme)',['kırpıl','Kırpıl','patla','ezil'],'Bir değerin üst (beyaz) ya da alt (siyah) sınıra yapışıp detayın kaybolması. Beyazda “patlama”, siyahta “ezilme” denir. Kırpılan bilgi geri getirilemez.'],
+ ['Lift',['Lift'],'Gölgeleri (koyu tonları) etkileyen teker ya da ayar. Siyah noktayı yukarı-aşağı ve renkli olarak kaydırır.'],
+ ['Gamma',['Gamma','gamma'],'İki anlamı vardır: (1) Renk tekerlerinde ara tonları etkileyen ayar. (2) Ekranın sinyali parlaklığa çevirme eğrisi (ör. gamma 2.4).'],
+ ['Gain',['Gain'],'Parlak tonları etkileyen teker ya da ayar. Beyaz noktayı belirler.'],
+ ['Offset',['Offset'],'Bütün tonları aynı miktarda kaydıran teker (Resolve).'],
+ ['Birincil düzeltme (primary)',['birincil','Birincil','primary'],'Bütün kareyi aynı anda etkileyen düzeltme: pozlama, kontrast, beyaz dengesi, renk tekerleri.'],
+ ['İkincil düzeltme (secondary)',['İkincil','ikincil'],'Yalnızca seçilen bir renge ya da bölgeye uygulanan düzeltme. Örneğin yalnızca gökyüzünü maviye çekmek.'],
+ ['Qualifier',['qualifier','Qualifier'],'İkincil düzeltmede renk tonu, doygunluk ve parlaklık aralığına göre seçim yapan araç. “Anahtar” (key) da denir.'],
+ ['HSL',['HSL'],'Hue (ton), Saturation (doygunluk), Lightness (parlaklık). Rengi bu üç özelliğe ayırarak tarif etme yöntemi.'],
+ ['Maske',['Maske','maske'],'Ayarın uygulanacağı bölgeyi sınırlayan seçim. Beyaz kısım etkilenir, siyah kısım etkilenmez.'],
+ ['Power window',['Power window','power window'],'Resolve\'da elips, dikdörtgen gibi geometrik şekilli maske.'],
+ ['Feather (yumuşaklık)',['feather','Yumuşaklık','yumuşaklık'],'Maske ya da seçim kenarının yumuşak geçişi. Sert kenar göze batar.'],
+ ['Vinyet',['Vinyet','vinyet'],'Görüntü kenarlarının kararması. Bakışı merkeze toplar.'],
+ ['Tracking (takip)',['tracking','Tracker','takip'],'Videoda maskenin hareket eden nesneyi kare kare otomatik izlemesi.'],
+ ['Keyframe',['keyframe'],'Videoda bir ayarın belirli bir anda alacağı değeri işaretleyen nokta. İki keyframe arası otomatik geçiş yapılır.'],
+ ['Kaynama',['kaynama'],'Videoda maske ya da seçim kenarının kareden kareye titremesi.'],
+ ['Scope',['Scope','scope'],'Görüntünün parlaklık ve rengini grafikle ölçen araç. Ekran ve göz yanılsa da scope yanılmaz.'],
+ ['Waveform',['Waveform','waveform'],'Görüntünün her sütunundaki piksellerin parlaklığını 0 (siyah) – 100 (beyaz) ölçeğinde gösteren grafik.'],
+ ['RGB parade',['RGB parade','parade'],'Waveform\'un kırmızı, yeşil ve mavi kanal için yan yana çizilmiş hâli. Renk kaymasını görmeyi sağlar.'],
+ ['Vectorscope',['Vectorscope','vectorscope'],'Renk tonunu (açı) ve doygunluğu (merkezden uzaklık) gösteren dairesel grafik.'],
+ ['Ten rengi çizgisi',['ten rengi çizgisi','ten çizgisi'],'Vectorscope\'ta insan cildinin, ten renginden bağımsız olarak, yaklaşık düştüğü doğrultu.'],
+ ['S-eğrisi',['S-eğrisi'],'Eğride gölgeleri aşağı, parlakları yukarı çeken S şekli. Kontrastı artırır.'],
+ ['Split-toning',['split-toning'],'Gölgelere bir renk, parlak alanlara başka bir renk vermek.'],
+ ['Matte look',['matte look'],'Siyahları kaldırıp tam siyahı yok eden, soluk “film” görünümü.'],
+ ['LUT',['LUT'],'Look-Up Table: her giriş rengine bir çıkış rengi atayan hazır tablo. Bir look\'u ya da renk dönüşümünü tek adımda uygular.'],
+ ['.cube',['.cube'],'En yaygın LUT dosya biçimi. İçinde renk tablosu düz metin olarak durur.'],
+ ['Teknik LUT',['Teknik LUT','teknik LUT'],'Bir renk uzayını diğerine çeviren LUT, örneğin kameranın Log kaydını Rec.709\'a.'],
+ ['Yaratıcı LUT',['Yaratıcı LUT','yaratıcı LUT'],'Görüntüye bir görünüm (look) uygulayan LUT.'],
+ ['İnterpolasyon',['interpolasyon'],'Tablodaki iki nokta arasındaki değeri komşu noktalardan hesaplama.'],
+ ['Log',['Log'],'Kameranın geniş ışık aralığını kayda sığdırmak için kullandığı logaritmik kayıt biçimi. Ham hâli soluk ve gri görünür, işlenmesi gerekir.'],
+ ['RAW',['RAW'],'Sensörden gelen işlenmemiş veri. Beyaz dengesi ve pozlama sonradan büyük ölçüde değiştirilebilir.'],
+ ['Dinamik aralık',['dinamik aralık','Dinamik aralık','dinamik aralığı'],'Bir kameranın ya da ekranın aynı anda gösterebildiği en karanlık ile en parlak arasındaki fark. Stop ile ölçülür.'],
+ ['Renk uzayı',['renk uzayı','Renk uzayı'],'Bir sistemin gösterebildiği renklerin tanımlı kümesi. Aynı sayı farklı renk uzaylarında farklı renk demektir.'],
+ ['Renk yönetimi',['renk yönetimi','Renk yönetimi'],'Farklı kamera, program ve ekranlar arasında renklerin doğru dönüştürülmesini sağlayan sistem.'],
+ ['ACES',['ACES'],'Film endüstrisinin ortak renk yönetimi çerçevesi. Bütün kameraları ortak, geniş bir renk uzayına çevirir.'],
+ ['Rec.709',['Rec.709'],'HD televizyon ve web videosu için standart renk uzayı.'],
+ ['Rec.2020',['Rec.2020'],'HDR ve 4K yayın için kullanılan, Rec.709\'dan çok daha geniş renk uzayı.'],
+ ['sRGB',['sRGB'],'Web ve çoğu ekran için standart renk uzayı. Rec.709 ile aynı renkleri kapsar.'],
+ ['Adobe RGB, ProPhoto',['Adobe RGB','ProPhoto'],'Baskı için kullanılan, sRGB\'den daha geniş renk uzayları.'],
+ ['DCI-P3',['DCI-P3'],'Sinema projeksiyonu için renk uzayı. Yeni telefon ekranları da buna yakın renkleri gösterir.'],
+ ['HDR',['HDR'],'Yüksek dinamik aralık: çok daha parlak ışıkları ve daha geniş renkleri gösterebilen görüntü ya da ekran.'],
+ ['SDR',['SDR'],'Standart dinamik aralık: klasik televizyon ve monitör görüntüsü.'],
+ ['PQ ve HLG',['PQ','HLG'],'HDR\'de parlaklığı kodlamanın iki yolu. PQ; HDR10 ve Dolby Vision\'da, HLG televizyon yayınında kullanılır.'],
+ ['DCP',['DCP'],'Digital Cinema Package: sinema salonlarına gönderilen film dosya paketi.'],
+ ['Bit derinliği',['8-bit','10-bit','16-bit','32-bit'],'Her renk kanalı için kaç farklı ton kaydedildiği. 8-bit = 256 ton, 10-bit = 1024 ton. Az bit, yumuşak geçişlerde basamaklara (bantlanma) yol açar.'],
+ ['Kayan nokta (float)',['float'],'Değerleri kesirli ve sınırsız tutan hesaplama biçimi. Ara adımlarda kırpılma ve yuvarlama olmaz.'],
+ ['Bantlanma',['bantlanma'],'Gökyüzü gibi yumuşak geçişlerin basamak basamak görünmesi. Yetersiz bit derinliğinden olur.'],
+ ['Düğüm (node)',['düğüm','Düğüm','node'],'Resolve\'da her bir ayar kutusu. Düğümler zincir hâlinde bağlanır, sıraları sonucu etkiler.'],
+ ['Kalibrasyon',['kalibre','Kalibre'],'Ekranın renk ve parlaklığını ölçüm cihazıyla standarda göre ayarlamak.'],
+ ['ND filtre',['ND'],'Nötr yoğunluk filtresi: rengi değiştirmeden ışığı azaltan objektif filtresi. Degrade olanı yalnızca gökyüzünü karartır.'],
+ ['Sepya',['sepya'],'Kahverengimsi, tek renkli eski fotoğraf tonu.'],
+ ['Tethering',['tethering'],'Kameranın kabloyla bilgisayara bağlı çekim yapması. Fotoğraf anında bilgisayar ekranında görünür.'],
+ ['Finishing',['finishing'],'Bir projenin son renk, kalite kontrol ve teslim aşaması.'],
+ ['Scene-referred',['scene-referred'],'Renkleri sahnedeki gerçek ışık değerleri üzerinden işleyen yaklaşım. Ekrana dönüştürme en sonda yapılır.'],
+ ['Gain map',['Gain map'],'HDR fotoğrafta normal görüntüye eklenen ve parlak alanların ne kadar parlatılacağını tutan ek katman.'],
+ ['H.264 / H.265',['H.264'],'Yaygın video sıkıştırma biçimleri. H.265 aynı kalitede daha küçük dosya verir.'],
+ ['JPEG ve TIFF',['JPEG','TIFF'],'JPEG küçük, kayıplı ve 8-bit bir fotoğraf dosyasıdır. TIFF büyük, kayıpsızdır ve 16-bit olabilir.'],
+ ['HEIC / AVIF',['HEIC'],'JPEG\'den daha verimli, yeni fotoğraf dosya biçimleri.']];
+const TERM_MAP=new Map();GL.forEach((g,i)=>g[1].forEach(s=>TERM_MAP.set(s,i)));
+const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const TERM_RE=new RegExp('(^|[^\\p{L}\\p{N}])('+[...TERM_MAP.keys()].sort((a,b)=>b.length-a.length).map(escRe).join('|')+')','gu');
+const isAcro=s=>/[A-Z]{2}/.test(s)||s==='Log'||s==='stop';
+const SKIP='button,label,output,.kicker,.seg,.chain,.io,h2,input,.term,.score,.cread,canvas,th';
+function linkTerms(root){
+  if(!root)return;
+  const used=new Set(),nodes=[];
+  const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>(!n.nodeValue.trim()||n.parentElement.closest(SKIP))?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+  while(tw.nextNode())nodes.push(tw.currentNode);
+  nodes.forEach(n=>{
+    const t=n.nodeValue;let last=0,frag=null,m;TERM_RE.lastIndex=0;
+    while((m=TERM_RE.exec(t))){
+      const s=m[2],i=TERM_MAP.get(s),start=m.index+m[1].length;let end=start+s.length;
+      if(start<last||used.has(i))continue;
+      if(isAcro(s)){if(/[\p{L}\p{N}]/u.test(t[end]||''))continue;}
+      else while(/\p{L}/u.test(t[end]||''))end++;
+      used.add(i);frag=frag||document.createDocumentFragment();
+      frag.append(t.slice(last,start));
+      const b=document.createElement('button');b.className='term';b.dataset.t=i;b.textContent=t.slice(start,end);frag.append(b);
+      last=end;
+    }
+    if(frag){frag.append(t.slice(last));n.replaceWith(frag);}
+  });
+}
+function labelTables(){document.querySelectorAll('table.cards').forEach(t=>{const hs=[...t.querySelectorAll('th')].map(th=>th.textContent);t.querySelectorAll('tr').forEach(tr=>[...tr.children].forEach((td,i)=>{if(td.tagName==='TD')td.dataset.label=hs[i]||'';}));});}
+const termPop=document.getElementById('termPop'),scrim=document.getElementById('scrim');
+function showTerm(i){
+  termPop.innerHTML=`<button class="xbtn" data-close>✕</button><b>${GL[i][0]}</b><p>${GL[i][2]}</p><button class="b sm" id="popGloss">Sözlüğün tamamı</button>`;
+  termPop.hidden=false;
+}
+function openPanel(id){closePanels();document.getElementById(id).hidden=false;scrim.hidden=false;}
+function closePanels(){document.querySelectorAll('.panel').forEach(p=>p.hidden=true);scrim.hidden=true;termPop.hidden=true;}
+function renderGloss(q=''){
+  const k=q.trim().toLocaleLowerCase('tr');
+  const items=GL.map((g,i)=>[g,i]).filter(([g])=>!k||(g[0]+' '+g[2]).toLocaleLowerCase('tr').includes(k)).sort((a,b)=>a[0][0].localeCompare(b[0][0],'tr'));
+  document.getElementById('glossList').innerHTML=items.length?items.map(([g])=>`<dt>${g[0]}</dt><dd>${g[2]}</dd>`).join(''):'<dd>Bu kelimeyle eşleşen terim yok.</dd>';
+}
+function renderToc(){document.getElementById('tocList').innerHTML=slides.map((s,i)=>`<button data-go="${i}" class="${i===cur?'on':''}"><span>${i+1}</span>${s.dataset.title}</button>`).join('');}
+document.addEventListener('click',e=>{
+  const tm=e.target.closest('.term');if(tm){showTerm(+tm.dataset.t);return;}
+  if(e.target.closest('#popGloss')){openPanel('glossPanel');document.getElementById('glossQ').value='';renderGloss();return;}
+  if(e.target.closest('[data-close]')||e.target===scrim){closePanels();return;}
+  const g=e.target.closest('[data-go]');if(g){closePanels();go(+g.dataset.go);return;}
+  if(!termPop.hidden&&!e.target.closest('#termPop'))termPop.hidden=true;
+});
+document.getElementById('glossBtn').onclick=()=>{openPanel('glossPanel');renderGloss(document.getElementById('glossQ').value);};
+document.getElementById('glossQ').addEventListener('input',e=>renderGloss(e.target.value));
+document.getElementById('count').onclick=()=>{renderToc();openPanel('tocPanel');};
+addEventListener('keydown',e=>{if(e.key==='Escape')closePanels();});
+// parmakla sola/sağa kaydırınca slayt değişir
+let swipe=null;
+const mainEl=document.getElementById('slides');
+mainEl.addEventListener('touchstart',e=>{swipe=null;if(e.touches.length!==1||e.target.closest('input,canvas,.frame,.mapbox,.wheel,button,table'))return;swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+mainEl.addEventListener('touchend',e=>{if(!swipe)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))go(cur+(dx<0?1:-1));},{passive:true});
+
+// =================== Başlat ===================
+const LOOK_INTRO=LP({ev:.15,temp:.25,con:1.2,sat:1.05,split:.35,sh:[.35,.55,.6],hi:[.7,.53,.37]});
+uploadCurve();syncLut();syncRaw();syncNodes();syncMatch();syncDisp();showMood();newGame();
+document.getElementById('cgText').innerHTML=CGTXT[0];
+self.glossReady=true;labelTables();renderTable('video');document.querySelectorAll('.slide .side,.slide .wrap').forEach(linkTerms);
+useSource('photo');
+go(Math.min(slides.length,Math.max(1,parseInt(location.hash.slice(1))||1))-1);
+requestAnimationFrame(t=>{lastNow=t;requestAnimationFrame(tick);});
+</script>
+</body>
+</html>
