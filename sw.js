@@ -1,5 +1,5 @@
 // Çevrimdışı çalışma: önce ağdan dener (güncel sürüm gelsin), ağ yoksa önbellekten açar.
-const CACHE = 'color-grading-v1';
+const CACHE = 'color-grading-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
