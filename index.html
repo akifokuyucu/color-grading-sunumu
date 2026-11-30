@@ -2,8 +2,16 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Color Grading Sunumu</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f1115">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Color Grading">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 :root{color-scheme:dark;--bg:#0f1115;--panel:#171a21;--line:#2a2f3a;--text:#e8eaf0;--muted:#9aa3b2;--accent:#ff8a3d;--cool:#3dc6ff;--green:#7ee08a;--warn:#ff5d5d}
@@ -180,6 +188,7 @@ body{background:var(--bg)}
 .frame{touch-action:pan-y}
 .frame[data-tool=split],.frame[data-tool=pick],.frame[data-tool=move]{touch-action:none}
 .sh{display:none}
+@media (display-mode:standalone){.app{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}}
 @media (max-width:960px){
   .lg{display:none}.sh{display:inline}
   body{font-size:14.5px}
@@ -232,6 +241,7 @@ body{background:var(--bg)}
       <button class="b sm" id="sampleBtn" hidden>Örneğe dön</button>
       <button class="b sm" data-act="reset" data-reset="all"><span class="lg">Tümünü sıfırla</span><span class="sh">Sıfırla</span></button>
       <button class="b sm" id="glossBtn">Sözlük</button>
+      <button class="b sm primary" id="installBtn" hidden>Uygulamayı yükle</button>
     </div>
     <div class="progress" id="dots"></div>
   </header>
@@ -252,6 +262,7 @@ body{background:var(--bg)}
           <li>Üstte <b>Fotoğraf / Video</b> seçimi var. Her ayarı iki kaynakta da deneyebilirsin.</li>
           <li>“Dosya yükle” ile kendi fotoğrafını ya da videonu kullanabilirsin. Dosya yalnızca bu tarayıcıda işlenir, hiçbir yere gönderilmez.</li>
           <li>Ayarlar slaytlar arasında birikir. “Tümünü sıfırla” hepsini temizler.</li>
+          <li><b>Telefonda uygulama gibi kullan:</b> Android'de Chrome menüsünden “Uygulamayı yükle”, iPhone'da Safari'de Paylaş → “Ana Ekrana Ekle”. Simgeye dokununca tam ekran açılır, bir kez açtıktan sonra internetsiz de çalışır.</li>
         </ul>
       </div>
     </div>
@@ -1846,6 +1857,24 @@ let swipe=null;
 const mainEl=document.getElementById('slides');
 mainEl.addEventListener('touchstart',e=>{swipe=null;if(e.touches.length!==1||e.target.closest('input,canvas,.frame,.mapbox,.wheel,button,table'))return;swipe={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
 mainEl.addEventListener('touchend',e=>{if(!swipe)return;const t=e.changedTouches[0],dx=t.clientX-swipe.x,dy=t.clientY-swipe.y;swipe=null;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy))go(cur+(dx<0?1:-1));},{passive:true});
+
+// =================== Uygulama olarak yükleme ===================
+const installBtn=document.getElementById('installBtn');
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let installEvt=null;
+function showInfo(title,html){termPop.innerHTML=`<button class="xbtn" data-close>✕</button><b>${title}</b>${html}`;termPop.hidden=false;}
+if('serviceWorker' in navigator&&isSecureContext&&/^https?:$/.test(location.protocol)){
+  addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!standalone)installBtn.hidden=false;});
+addEventListener('appinstalled',()=>{installBtn.hidden=true;installEvt=null;});
+if(isIOS&&!standalone&&/^https:$/.test(location.protocol))installBtn.hidden=false;
+installBtn.addEventListener('click',async e=>{
+  e.stopPropagation();
+  if(installEvt){installEvt.prompt();const r=await installEvt.userChoice;if(r.outcome==='accepted')installBtn.hidden=true;installEvt=null;return;}
+  showInfo('Ana ekrana ekle','<p>1. Bu sayfayı <b>Safari</b>\'de aç.<br>2. Alttaki <b>Paylaş</b> düğmesine (kare ve yukarı ok) dokun.<br>3. Listeden <b>“Ana Ekrana Ekle”</b>yi seç, sonra <b>Ekle</b>.</p><p>Simgeye dokununca sunum tam ekran açılır.</p>');
+});
 
 // =================== Başlat ===================
 const LOOK_INTRO=LP({ev:.15,temp:.25,con:1.2,sat:1.05,split:.35,sh:[.35,.55,.6],hi:[.7,.53,.37]});
